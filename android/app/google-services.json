@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "272124456526",
+    "project_id": "mesai-takip-6ee8f",
+    "storage_bucket": "mesai-takip-6ee8f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:272124456526:android:9eaaa630e91f3a67ad9d1f",
+        "android_client_info": {
+          "package_name": "com.example.mesai_takip"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCyM0usR-mnXuKfPsZEjGGufDLVDlYX8Bc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(gcloud services enable firestore.googleapis.com --project hattakip-app 2>&1)",
+      "Read(//c/Users/LENOVO/AppData/Local/Temp/claude/c--Users-LENOVO-Desktop/mesai takip/HATTAKİP/hattakip/7f40b680-7bed-40fa-8575-09af46898ddd/tasks/**)",
+      "PowerShell(firebase --project hattakip-app firestore:databases:list 2>&1)"
+    ],
+    "additionalDirectories": [
+      "C:\\Users\\LENOVO\\Desktop\\mesai takip\\HATTAKİP\\hattakip",
+      "C:\\Users\\LENOVO\\Desktop"
+    ]
+  }
+}

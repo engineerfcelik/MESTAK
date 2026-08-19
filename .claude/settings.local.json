@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(flutter analyze *)",
+      "PowerShell(cd \"c:\\\\Users\\\\LENOVO\\\\Desktop\\\\mesai takip\\\\mesai_takip\"; flutter analyze lib/mesai_saatlerim_page.dart 2>&1 | Where-Object { $_ -match \"error\" })",
+      "PowerShell(cd \"c:\\\\Users\\\\LENOVO\\\\Desktop\\\\mesai takip\\\\mesai_takip\"; $result = flutter analyze lib/mesai_saatlerim_page.dart 2>&1; $result | Where-Object { $_ -match \"error|No issues\" })",
+      "PowerShell(cd \"c:\\\\Users\\\\LENOVO\\\\Desktop\\\\mesai takip\\\\mesai_takip\"; flutter analyze lib/gunluk_plan_page.dart 2>&1 | Where-Object { $_ -match \"error|warning\" })",
+      "PowerShell(cd \"c:\\\\Users\\\\LENOVO\\\\Desktop\\\\mesai takip\\\\mesai_takip\"; $out = flutter analyze lib/gunluk_plan_page.dart 2>&1 | Out-String; $out -split \"`n\" | Where-Object { $_ -match \"error|warning\" })",
+      "Bash(Get-Content \"c:\\\\Users\\\\LENOVO\\\\Desktop\\\\mesai takip\\\\Kesinti_paylasim\\\\kesinti_paylasim\\\\pubspec.yaml\")",
+      "Bash(flutter pub *)",
+      "Bash(flutter build *)",
+      "Bash(find \"C:/Users/LENOVO/Desktop/ANDROID UYGULAMALAR/Bartin/Bartin Kesinti Paylasim\" -name \"ic_launcher*\" -o -name \"ic_launcher_round*\" 2>/dev/null | head -20)",
+      "Read(//c/Users/LENOVO/Desktop/ANDROID UYGULAMALAR/Bartin/Bartin Kesinti Paylasim/**)",
+      "Bash(mkdir -p \"c:/Users/LENOVO/Desktop/mesai takip/Kesinti_paylasim/kesinti_paylasim/assets/icon\" && cp \"C:/Users/LENOVO/Desktop/ANDROID UYGULAMALAR/Bartin/Bartin Kesinti Paylasim/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp\" \"c:/Users/LENOVO/Desktop/mesai takip/Kesinti_paylasim/kesinti_paylasim/assets/icon/ic_launcher.webp\" && echo \"Kopyalandı\")",
+      "Bash(Remove-Item \"c:\\\\Users\\\\LENOVO\\\\Desktop\\\\mesai takip\\\\Kesinti_paylasim\\\\kesinti_paylasim\\\\lib\\\\services\\\\background_kesinti_service.dart\")",
+      "PowerShell(Copy-Item \"c:\\\\Users\\\\LENOVO\\\\Desktop\\\\mesai takip\\\\Kesinti_paylasim\\\\kesinti_paylasim\\\\android\\\\app\\\\src\\\\main\\\\res\\\\mipmap-xxxhdpi\\\\ic_launcher.png\" \"c:\\\\Users\\\\LENOVO\\\\Desktop\\\\mesai takip\\\\Kesinti_paylasim\\\\web_panel\\\\icon.png\" -Force)",
+      "PowerShell(firebase --version 2>&1)",
+      "PowerShell(firebase projects:list 2>&1)",
+      "PowerShell(firebase projects:create hattakip-app --display-name \"HatTakip\" 2>&1)"
+    ],
+    "additionalDirectories": [
+      "C:\\Users\\LENOVO\\Desktop\\ANDROID UYGULAMALAR\\Bartin\\Bartin Kesinti Paylasim\\app\\src\\main\\res\\mipmap-xxxhdpi"
+    ]
+  }
+}
