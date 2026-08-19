@@ -91,6 +91,32 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
           .orderBy("tarih")
           .get();
 
+      // ✅ N+1 önleme: mesailerdeki tüm benzersiz userId'ler için
+      // 'users' koleksiyonunu 30'luk gruplar halinde tek seferde çek
+      // (Firestore whereIn sınırı 30).
+      final Set<String> uniqueUserIds = {};
+      for (var doc in snapshot.docs) {
+        final data = doc.data() as Map<String, dynamic>;
+        String userId = data["userId"]?.toString() ?? "";
+        if (userId.isNotEmpty) uniqueUserIds.add(userId);
+      }
+
+      final Map<String, Map<String, dynamic>> userCache = {};
+      final List<String> userIdList = uniqueUserIds.toList();
+      for (int i = 0; i < userIdList.length; i += 30) {
+        final batch = userIdList.sublist(
+          i,
+          i + 30 > userIdList.length ? userIdList.length : i + 30,
+        );
+        QuerySnapshot userBatchSnapshot = await FirebaseFirestore.instance
+            .collection('users')
+            .where(FieldPath.documentId, whereIn: batch)
+            .get();
+        for (var userDoc in userBatchSnapshot.docs) {
+          userCache[userDoc.id] = userDoc.data() as Map<String, dynamic>;
+        }
+      }
+
       // ✅ MP bazlı filtreleme + ONAYLANDI filtresi
       List<QueryDocumentSnapshot> filtrelenmisMesailer = [];
 
@@ -102,13 +128,9 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
 
         String userId = data["userId"]?.toString() ?? "";
         if (userId.isNotEmpty) {
-          DocumentSnapshot userDoc = await FirebaseFirestore.instance
-              .collection('users')
-              .doc(userId)
-              .get();
+          final userData = userCache[userId];
 
-          if (userDoc.exists) {
-            final userData = userDoc.data() as Map<String, dynamic>;
+          if (userData != null) {
             String userMp = (userData['mp'] ?? '').toString();
 
             if (_mpGorlebilir(userMp)) {
@@ -258,12 +280,8 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
         String unvan = "";
 
         if (userId.isNotEmpty) {
-          DocumentSnapshot userDoc = await FirebaseFirestore.instance
-              .collection('users')
-              .doc(userId)
-              .get();
-          if (userDoc.exists) {
-            final userData = userDoc.data() as Map<String, dynamic>;
+          final userData = userCache[userId];
+          if (userData != null) {
             adiSoyadi = "${userData['adi'] ?? ''} ${userData['soyadi'] ?? ''}"
                 .trim();
             sicilNo = (userData['sicil']?.toString() ?? '');
@@ -427,12 +445,8 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
         String sicilNo2 = "";
 
         if (userId.isNotEmpty) {
-          DocumentSnapshot userDoc = await FirebaseFirestore.instance
-              .collection('users')
-              .doc(userId)
-              .get();
-          if (userDoc.exists) {
-            final userData = userDoc.data() as Map<String, dynamic>;
+          final userData = userCache[userId];
+          if (userData != null) {
             adiSoyadi2 = "${userData['adi'] ?? ''} ${userData['soyadi'] ?? ''}"
                 .trim();
             sicilNo2 = (userData['sicil']?.toString() ?? '');
