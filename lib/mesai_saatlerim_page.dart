@@ -15,6 +15,23 @@ import 'dart:convert';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 
+const List<String> mesaiNedenleri = [
+  'İzinli Personel Nedeniyle Personel Eksikliği', 'Arıza Yoğunluğu',
+  'Arızanın Devam Etmesi', 'Gece Gelen Arıza (ekip yok)',
+  'Arıza Harici İş Yoğunluğu (Bağlantısallık, S1S2, Ölçüm, Puant, Orman iş listesi vb.)',
+  'Bakım İş Yoğunluğu', 'Hava Muhalefeti', 'Afet',
+  'Denetim Hazırlık/Refakat', 'Yüklenici Refakat',
+  'Hastalık Nedeniyle Personel Eksikliği', 'Eğitim',
+  'Resmi Tatil Nöbetçi Ekip',
+  'Randevulu Çalışmalar (Müşteri, Resmi Kurum vb.)',
+  'Lojistik Destek Hizmetleri (Araç alma, malzeme alma, malzeme götürme vb.)',
+  'Ofis İşlerine Destek', 'Planlı Kesinti Yoğunluğu (Fazlalığı)',
+  'Planlı Kesinti Süresinde İşin Tamamlanamaması (Yüklenici)',
+  'Planlı Kesinti Süresinde İşin Tamamlanamaması (Operasyon)',
+  'Endeks Okuma', 'Kaçak Tarama', 'Kesme Açma Nöbetçisi',
+  'MTH Yasal Süreli İş Yoğunluğu',
+];
+
 class MesaiSaatlerimPage extends StatefulWidget {
   final String? userRole; // HomePage'den gelen role
 
@@ -264,7 +281,7 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
         ex.CellIndex.indexByString("O2"),
       );
       sheet1.cell(ex.CellIndex.indexByString("L1")).value = ex.TextCellValue(
-        "FAZLA MESAİ NEDENİ",
+        "Neden",
       );
       sheet1.cell(ex.CellIndex.indexByString("L1")).cellStyle = headerStyle;
 
@@ -361,11 +378,10 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
           ex.CellIndex.indexByColumnRow(columnIndex: 14, rowIndex: currentRow1),
         );
         String aciklama1 = data["aciklama"]?.toString() ?? "";
-        String siparisNo1 = data["siparisNo"]?.toString() ?? "";
         var cellNeden = sheet1.cell(
           ex.CellIndex.indexByColumnRow(columnIndex: 11, rowIndex: currentRow1),
         );
-        cellNeden.value = ex.TextCellValue("Sipariş: $siparisNo1 | $aciklama1");
+        cellNeden.value = ex.TextCellValue(aciklama1);
         cellNeden.cellStyle = dataStyle;
 
         currentRow1++;
@@ -394,7 +410,7 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
         "Fazla_Calisma_Baslangic_Saati", // N - 13
         "Fazla_Calisma_Bitis_Tarihi", // O - 14
         "Fazla_Calisma_Bitis_Saati", // P - 15
-        "Aciklama", // Q - 16
+        "Neden", // Q - 16
       ];
 
       // Sütun genişlikleri - Sheet2
@@ -458,10 +474,6 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
             "${tarih2.day.toString().padLeft(2, '0')}.${tarih2.month.toString().padLeft(2, '0')}.${tarih2.year}";
 
         String aciklama2 = data["aciklama"]?.toString() ?? "";
-        String siparisNo2 = data["siparisNo"]?.toString() ?? "";
-        String aciklamaFull = siparisNo2.isNotEmpty
-            ? "Sipariş: $siparisNo2 | $aciklama2"
-            : aciklama2;
 
         // ✅ Vardiya alanından tatil kontrolü
         final String vardiya =
@@ -504,7 +516,7 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
         setCell2(13, mesaiBas); // N: Baslangic_Saati
         setCell2(14, tarihStr2); // O: Fazla_Calisma_Bitis_Tarihi
         setCell2(15, mesaiBit); // P: Bitis_Saati
-        setCell2(16, aciklamaFull); // Q: Aciklama
+        setCell2(16, aciklama2); // Q: Neden
 
         currentRow2++;
       }
@@ -773,7 +785,6 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
               "baslangic": data['mesaiBaslangic'],
               "bitis": data['mesaiBitis'],
               "sure": data['calismaSuresi'],
-              "siparisNo": data['siparisNo'],
               "aciklama": data['aciklama'],
               "onayDurumu": onayDurumu,
             }),
@@ -787,8 +798,9 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
     });
   }
 
-  /// Verilen tarih aralığında onaysız (KAYIT) mesai sayısını döner
-  Future<int> _onaysizMesaileriGetir({
+  /// Verilen tarih aralığında onaysız (KAYIT) mesai kayıtlarını döner.
+  /// Her kayıt: {'userId': ..., 'tarih': Timestamp, 'adSoyad': ...}
+  Future<List<Map<String, dynamic>>> _onaysizMesaileriGetir({
     required DateTime baslangic,
     required DateTime bitis,
   }) async {
@@ -809,38 +821,70 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
           .where('tarih', isLessThanOrEqualTo: Timestamp.fromDate(bitisGunu))
           .get();
 
-      int onaysizSayi = 0;
+      final List<Map<String, dynamic>> onaysizKayitlar = [];
 
       for (var doc in snapshot.docs) {
         final data = doc.data() as Map<String, dynamic>;
         String onayDurumu = data["onayDurumu"]?.toString() ?? "";
 
         if (onayDurumu == "KAYIT") {
-          // MP filtresi de uygula
-          if (currentUserMp == "OFİS") {
-            onaysizSayi++;
-          } else {
-            String userId = data["userId"]?.toString() ?? "";
-            if (userId.isNotEmpty) {
-              DocumentSnapshot userDoc = await FirebaseFirestore.instance
-                  .collection('users')
-                  .doc(userId)
-                  .get();
-              if (userDoc.exists) {
-                final userData = userDoc.data() as Map<String, dynamic>;
-                if (_mpGorlebilir(userData['mp']?.toString() ?? '')) {
-                  onaysizSayi++;
-                }
-              }
-            }
-          }
+          String userId = data["userId"]?.toString() ?? "";
+          onaysizKayitlar.add({'userId': userId, 'tarih': data['tarih']});
         }
       }
 
-      return onaysizSayi;
+      // ✅ N+1 önleme: benzersiz userId'leri 30'luk gruplar halinde
+      // tek seferde çek (Firestore whereIn sınırı 30).
+      final Set<String> uniqueUserIds = onaysizKayitlar
+          .map((k) => k['userId']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet();
+
+      final Map<String, Map<String, dynamic>> userCache = {};
+      final List<String> userIdList = uniqueUserIds.toList();
+      for (int i = 0; i < userIdList.length; i += 30) {
+        final batch = userIdList.sublist(
+          i,
+          i + 30 > userIdList.length ? userIdList.length : i + 30,
+        );
+        QuerySnapshot userBatchSnapshot = await FirebaseFirestore.instance
+            .collection('users')
+            .where(FieldPath.documentId, whereIn: batch)
+            .get();
+        for (var userDoc in userBatchSnapshot.docs) {
+          userCache[userDoc.id] = userDoc.data() as Map<String, dynamic>;
+        }
+      }
+
+      // ✅ MP filtresi + adSoyad eşleme
+      final Map<String, String> isimHaritasi = {};
+      for (final entry in userCache.entries) {
+        final adi = entry.value['adi']?.toString() ?? '';
+        final soyadi = entry.value['soyadi']?.toString() ?? '';
+        isimHaritasi[entry.key] = "$adi $soyadi".trim();
+      }
+
+      final List<Map<String, dynamic>> sonucKayitlar = [];
+      for (final kayit in onaysizKayitlar) {
+        final userId = kayit['userId']?.toString() ?? '';
+
+        if (currentUserMp != "OFİS") {
+          final userData = userCache[userId];
+          if (userData == null) continue;
+          if (!_mpGorlebilir(userData['mp']?.toString() ?? '')) continue;
+        }
+
+        sonucKayitlar.add({
+          'userId': userId,
+          'tarih': kayit['tarih'],
+          'adSoyad': isimHaritasi[userId] ?? 'Bilinmeyen Kullanıcı',
+        });
+      }
+
+      return sonucKayitlar;
     } catch (e) {
       debugPrint('Onaysız mesai kontrolü hatası: $e');
-      return 0;
+      return [];
     }
   }
 
@@ -884,7 +928,6 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
     String? mesaiBaslangic;
     String? mesaiBitis;
     String? calismaSuresi;
-    String? siparisNo;
     String? aciklama;
     bool isFixedVardiya = vardiya == "HAFTA TATİLİ UZAMASI";
     showModalBottomSheet(
@@ -1318,64 +1361,124 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
                       ),
                       const SizedBox(height: 12),
 
-                      // SİPARİŞ NO
-                      TextFormField(
-                        decoration: InputDecoration(
-                          labelText: "Sipariş No",
-                          labelStyle: TextStyle(color: AppColors.textSecondary),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppColors.borderLight,
+                      // NEDEN
+                      DropdownSearch<String>(
+                        items: mesaiNedenleri,
+                        selectedItem: aciklama,
+                        popupProps: PopupProps.menu(
+                          showSearchBox: true,
+                          searchFieldProps: TextFieldProps(
+                            decoration: InputDecoration(
+                              hintText: "Neden ara...",
+                              hintStyle: TextStyle(color: AppColors.textHint),
+                              prefixIcon: Icon(
+                                Icons.search,
+                                color: AppColors.primary,
+                                size: 20,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(
+                                  color: AppColors.borderLight,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(
+                                  color: AppColors.primary,
+                                  width: 2,
+                                ),
+                              ),
+                              filled: true,
+                              fillColor: AppColors.surfaceLight,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
                             ),
                           ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppColors.primary,
-                              width: 2,
+                          menuProps: MenuProps(
+                            backgroundColor: AppColors.surface,
+                            elevation: 8,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              side: BorderSide(color: AppColors.borderLight),
                             ),
                           ),
-                          filled: true,
-                          fillColor: AppColors.surface,
+                          itemBuilder: (context, item, isSelected) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? AppColors.primaryLight.withOpacity(0.3)
+                                    : Colors.transparent,
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: AppColors.divider,
+                                    width: 0.5,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      item,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: isSelected
+                                            ? FontWeight.bold
+                                            : FontWeight.normal,
+                                        color: isSelected
+                                            ? AppColors.primary
+                                            : AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  if (isSelected)
+                                    Icon(
+                                      Icons.check_circle,
+                                      color: AppColors.primary,
+                                      size: 18,
+                                    ),
+                                ],
+                              ),
+                            );
+                          },
                         ),
-                        style: TextStyle(color: AppColors.textPrimary),
-                        onChanged: (val) => siparisNo = val,
-                        validator: (val) =>
-                            val == null || val.isEmpty ? "Zorunlu alan" : null,
-                      ),
-                      const SizedBox(height: 12),
-
-                      // AÇIKLAMA
-                      TextFormField(
-                        decoration: InputDecoration(
-                          labelText: "Açıklama",
-                          labelStyle: TextStyle(color: AppColors.textSecondary),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppColors.borderLight,
+                        dropdownDecoratorProps: DropDownDecoratorProps(
+                          dropdownSearchDecoration: InputDecoration(
+                            labelText: "Neden",
+                            labelStyle: TextStyle(color: AppColors.textSecondary),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppColors.primary,
-                              width: 2,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(
+                                color: AppColors.borderLight,
+                              ),
                             ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(
+                                color: AppColors.primary,
+                                width: 2,
+                              ),
+                            ),
+                            filled: true,
+                            fillColor: AppColors.surface,
                           ),
-                          filled: true,
-                          fillColor: AppColors.surface,
+                          baseStyle: TextStyle(color: AppColors.textPrimary),
                         ),
-                        style: TextStyle(color: AppColors.textPrimary),
-                        maxLines: 3,
-                        onChanged: (val) => aciklama = val,
+                        onChanged: (val) {
+                          setStateDialog(() {
+                            aciklama = val;
+                          });
+                        },
                         validator: (val) =>
                             val == null || val.isEmpty ? "Zorunlu alan" : null,
                       ),
@@ -1402,7 +1505,6 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
                                   'mesaiBaslangic': mesaiBaslangic,
                                   'mesaiBitis': mesaiBitis,
                                   'calismaSuresi': calismaSuresi,
-                                  'siparisNo': siparisNo,
                                   'aciklama': aciklama,
                                   'createdAt': FieldValue.serverTimestamp(),
                                   'onayDurumu': 'KAYIT',
@@ -1546,8 +1648,10 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
     String? mesaiBaslangic = data['mesaiBaslangic'];
     String? mesaiBitis = data['mesaiBitis'];
     String? calismaSuresi = data['calismaSuresi'];
-    String? siparisNo = data['siparisNo'];
-    String? aciklama = data['aciklama'];
+    String? mevcutAciklama = data['aciklama'];
+    String? aciklama = mesaiNedenleri.contains(mevcutAciklama)
+        ? mevcutAciklama
+        : null;
     bool isFixedVardiya = vardiya == "HAFTA TATİLİ UZAMASI";
     showModalBottomSheet(
       context: context,
@@ -1970,66 +2074,124 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
                             val == null || val.isEmpty ? "Zorunlu alan" : null,
                       ),
                       const SizedBox(height: 12),
-                      // ✅ SİPARİŞ NO
-                      TextFormField(
-                        initialValue: siparisNo,
-                        decoration: InputDecoration(
-                          labelText: "Sipariş No",
-                          labelStyle: TextStyle(color: AppColors.textSecondary),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppColors.borderLight,
+                      // NEDEN
+                      DropdownSearch<String>(
+                        items: mesaiNedenleri,
+                        selectedItem: aciklama,
+                        popupProps: PopupProps.menu(
+                          showSearchBox: true,
+                          searchFieldProps: TextFieldProps(
+                            decoration: InputDecoration(
+                              hintText: "Neden ara...",
+                              hintStyle: TextStyle(color: AppColors.textHint),
+                              prefixIcon: Icon(
+                                Icons.search,
+                                color: AppColors.primary,
+                                size: 20,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(
+                                  color: AppColors.borderLight,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(
+                                  color: AppColors.primary,
+                                  width: 2,
+                                ),
+                              ),
+                              filled: true,
+                              fillColor: AppColors.surfaceLight,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
                             ),
                           ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppColors.primary,
-                              width: 2,
+                          menuProps: MenuProps(
+                            backgroundColor: AppColors.surface,
+                            elevation: 8,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              side: BorderSide(color: AppColors.borderLight),
                             ),
                           ),
-                          filled: true,
-                          fillColor: AppColors.surface,
+                          itemBuilder: (context, item, isSelected) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? AppColors.primaryLight.withOpacity(0.3)
+                                    : Colors.transparent,
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: AppColors.divider,
+                                    width: 0.5,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      item,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: isSelected
+                                            ? FontWeight.bold
+                                            : FontWeight.normal,
+                                        color: isSelected
+                                            ? AppColors.primary
+                                            : AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  if (isSelected)
+                                    Icon(
+                                      Icons.check_circle,
+                                      color: AppColors.primary,
+                                      size: 18,
+                                    ),
+                                ],
+                              ),
+                            );
+                          },
                         ),
-                        style: TextStyle(color: AppColors.textPrimary),
-                        onChanged: (val) => siparisNo = val,
-                        validator: (val) =>
-                            val == null || val.isEmpty ? "Zorunlu alan" : null,
-                      ),
-                      const SizedBox(height: 12),
-
-                      // ✅ AÇIKLAMA
-                      TextFormField(
-                        initialValue: aciklama,
-                        decoration: InputDecoration(
-                          labelText: "Açıklama",
-                          labelStyle: TextStyle(color: AppColors.textSecondary),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppColors.borderLight,
+                        dropdownDecoratorProps: DropDownDecoratorProps(
+                          dropdownSearchDecoration: InputDecoration(
+                            labelText: "Neden",
+                            labelStyle: TextStyle(color: AppColors.textSecondary),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(
-                              color: AppColors.primary,
-                              width: 2,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(
+                                color: AppColors.borderLight,
+                              ),
                             ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(
+                                color: AppColors.primary,
+                                width: 2,
+                              ),
+                            ),
+                            filled: true,
+                            fillColor: AppColors.surface,
                           ),
-                          filled: true,
-                          fillColor: AppColors.surface,
+                          baseStyle: TextStyle(color: AppColors.textPrimary),
                         ),
-                        style: TextStyle(color: AppColors.textPrimary),
-                        maxLines: 3,
-                        onChanged: (val) => aciklama = val,
+                        onChanged: (val) {
+                          setStateDialog(() {
+                            aciklama = val;
+                          });
+                        },
                         validator: (val) =>
                             val == null || val.isEmpty ? "Zorunlu alan" : null,
                       ),
@@ -2047,7 +2209,6 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
                                   'mesaiBaslangic': mesaiBaslangic,
                                   'mesaiBitis': mesaiBitis,
                                   'calismaSuresi': calismaSuresi,
-                                  'siparisNo': siparisNo,
                                   'aciklama': aciklama,
                                   'updatedAt': FieldValue.serverTimestamp(),
                                 });
@@ -3557,13 +3718,13 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
                             onPressed: baslangic != null && bitis != null
                                 ? () async {
                                     // ✅ Önce KAYIT olanları kontrol et
-                                    final onaysizSayi =
+                                    final onaysizKayitlar =
                                         await _onaysizMesaileriGetir(
                                           baslangic: baslangic!,
                                           bitis: bitis!,
                                         );
 
-                                    if (onaysizSayi > 0) {
+                                    if (onaysizKayitlar.isNotEmpty) {
                                       final devamEt = await showDialog<bool>(
                                         context: context,
                                         builder: (ctx) => AlertDialog(
@@ -3591,13 +3752,83 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
                                               ),
                                             ],
                                           ),
-                                          content: Text(
-                                            "Seçilen tarih aralığında $onaysizSayi adet henüz onaylanmamış mesai kaydı bulunmaktadır.\n\n"
-                                            "Bu kayıtlar rapora dahil edilmeyecektir. Yine de devam edilsin mi?",
-                                            style: TextStyle(
-                                              color: AppColors.textPrimary,
-                                              fontSize: 14,
-                                              height: 1.5,
+                                          content: SizedBox(
+                                            width: double.maxFinite,
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  "Seçilen tarih aralığında ${onaysizKayitlar.length} adet henüz onaylanmamış mesai kaydı bulunmaktadır.\n\n"
+                                                  "Bu kayıtlar rapora dahil edilmeyecektir. Yine de devam edilsin mi?",
+                                                  style: TextStyle(
+                                                    color:
+                                                        AppColors.textPrimary,
+                                                    fontSize: 14,
+                                                    height: 1.5,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 12),
+                                                ConstrainedBox(
+                                                  constraints:
+                                                      const BoxConstraints(
+                                                        maxHeight: 250,
+                                                      ),
+                                                  child: ListView(
+                                                    shrinkWrap: true,
+                                                    children: [
+                                                      for (final kayit
+                                                          in onaysizKayitlar
+                                                              .take(15))
+                                                        Builder(
+                                                          builder: (_) {
+                                                            final ts =
+                                                                kayit['tarih'];
+                                                            final DateTime
+                                                            tarihDt = ts
+                                                                    is Timestamp
+                                                                ? ts.toDate()
+                                                                : DateTime.now();
+                                                            final tarihStr =
+                                                                "${tarihDt.day.toString().padLeft(2, '0')}.${tarihDt.month.toString().padLeft(2, '0')}.${tarihDt.year}";
+                                                            return Padding(
+                                                              padding:
+                                                                  const EdgeInsets.symmetric(
+                                                                    vertical:
+                                                                        2,
+                                                                  ),
+                                                              child: Text(
+                                                                "${kayit['adSoyad']} — $tarihStr",
+                                                                style: TextStyle(
+                                                                  color: AppColors
+                                                                      .textPrimary,
+                                                                  fontSize: 13,
+                                                                ),
+                                                              ),
+                                                            );
+                                                          },
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                if (onaysizKayitlar.length >
+                                                    15)
+                                                  Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                          top: 6,
+                                                        ),
+                                                    child: Text(
+                                                      "... ve ${onaysizKayitlar.length - 15} kayıt daha",
+                                                      style: TextStyle(
+                                                        color: AppColors
+                                                            .textSecondary,
+                                                        fontSize: 12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
                                             ),
                                           ),
                                           actions: [
@@ -3860,6 +4091,7 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
                     int yuklenenSayisi = 0;
                     int atlanSayisi = 0;
                     List<String> hatalar = [];
+                    List<String> listeDisiUyarilar = [];
 
                     print("📊 Excel işleme başlıyor...");
                     print("   Toplam satır: ${sheet.maxRows}");
@@ -3967,30 +4199,18 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
                           continue;
                         }
 
-                        // ✅ 7. Sipariş ve açıklama ayır
-                        String siparisNo = "";
-                        String aciklama = "";
+                        // ✅ 7. Neden değerini oku ve listeyle karşılaştır
+                        String aciklama = aciklamaRaw
+                            .replaceAll('"', '')
+                            .trim();
 
-                        if (aciklamaRaw.contains("Sipariş:") ||
-                            aciklamaRaw.contains("Sipariş No:")) {
-                          final parts = aciklamaRaw.split("|");
-
-                          if (parts.isNotEmpty) {
-                            siparisNo = parts[0]
-                                .replaceAll("Sipariş:", "")
-                                .replaceAll("Sipariş No:", "")
-                                .replaceAll('"', '')
-                                .trim();
-                          }
-
-                          if (parts.length > 1) {
-                            aciklama = parts[1].replaceAll('"', '').trim();
-                          }
-                        } else {
-                          aciklama = aciklamaRaw.replaceAll('"', '').trim();
+                        if (aciklama.isNotEmpty &&
+                            !mesaiNedenleri.contains(aciklama)) {
+                          listeDisiUyarilar.add(
+                            "${i + 1}. satırda listede olmayan değer: $aciklama",
+                          );
                         }
 
-                        print("   Sipariş No: '$siparisNo'");
                         print("   Açıklama: '$aciklama'");
 
                         // ✅ 8. Vardiya string oluştur
@@ -4134,7 +4354,6 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
                           "mesaiBaslangic": mesaiBas,
                           "mesaiBitis": mesaiBit,
                           "onayDurumu": "ONAYLANDI",
-                          "siparisNo": siparisNo,
                           "tarih": Timestamp.fromDate(
                             DateTime(tarih.year, tarih.month, tarih.day),
                           ),
@@ -4211,6 +4430,29 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
                                   child: SingleChildScrollView(
                                     child: Text(
                                       hatalar.join("\n"),
+                                      style: TextStyle(
+                                        color: AppColors.textSecondary,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              if (listeDisiUyarilar.isNotEmpty) ...[
+                                const SizedBox(height: 12),
+                                Text(
+                                  "Listede Olmayan Nedenler:",
+                                  style: TextStyle(
+                                    color: AppColors.warning,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Container(
+                                  constraints: BoxConstraints(maxHeight: 200),
+                                  child: SingleChildScrollView(
+                                    child: Text(
+                                      listeDisiUyarilar.join("\n"),
                                       style: TextStyle(
                                         color: AppColors.textSecondary,
                                         fontSize: 12,
@@ -4898,21 +5140,11 @@ class _MesaiSaatlerimPageState extends State<MesaiSaatlerimPage> {
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
-                                        Flexible(
-                                          child: Text(
-                                            "Sipariş No: ${data["siparisNo"] ?? "-"}",
-                                            textAlign: TextAlign.end,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              color: AppColors.textPrimary,
-                                            ),
-                                          ),
-                                        ),
                                       ],
                                     ),
                                     const SizedBox(height: 8),
                                     Text(
-                                      "Açıklama: ${data["aciklama"] ?? "-"}",
+                                      "Neden: ${data["aciklama"] ?? "-"}",
                                       style: TextStyle(
                                         color: AppColors.textSecondary,
                                       ),
