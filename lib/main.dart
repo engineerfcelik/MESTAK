@@ -241,28 +241,19 @@ class _LoginPageState extends State<LoginPage>
         ),
       );
     } on FirebaseAuthException catch (e) {
-      String hataMesaji = 'Giriş başarısız!';
-      if (e.code == 'user-not-found') {
-        hataMesaji = 'Kullanıcı bulunamadı.';
-      } else if (e.code == 'wrong-password') {
-        hataMesaji = 'Hatalı şifre.';
-      }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(hataMesaji)));
-
+      final hataMesaji = 'Giriş başarısız! Kullanıcı adı veya şifre hatalı.';
       if (!mounted) return;
       // ✅ Hata SnackBar - Koyu gri
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Row(
-            children: const [
-              Icon(Icons.error_outline, color: Colors.white),
-              SizedBox(width: 12),
+            children: [
+              const Icon(Icons.error_outline, color: Colors.white),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Hatalı şifre.',
-                  style: TextStyle(color: Colors.white),
+                  hataMesaji,
+                  style: const TextStyle(color: Colors.white),
                 ),
               ),
             ],
