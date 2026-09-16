@@ -30,6 +30,7 @@ const List<String> mesaiNedenleri = [
   'Planlı Kesinti Süresinde İşin Tamamlanamaması (Operasyon)',
   'Endeks Okuma', 'Kaçak Tarama', 'Kesme Açma Nöbetçisi',
   'MTH Yasal Süreli İş Yoğunluğu',
+  'Kısa Dönüş', 'Hafta Tatili Uzaması',
 ];
 
 class MesaiSaatlerimPage extends StatefulWidget {
