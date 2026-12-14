@@ -49,6 +49,7 @@ class DirekDikimiPage extends StatefulWidget {
 class _DirekDikimiPageState extends State<DirekDikimiPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  bool _cikisYapiliyor = false;
 
   bool get _isKepceci => widget.unvan == 'KEPÇECİ';
   bool get _isInsaatMetal => widget.unvan == 'İNŞAAT METAL EKİBİ';
@@ -99,14 +100,31 @@ class _DirekDikimiPageState extends State<DirekDikimiPage>
       ),
     );
 
-    if (onay == true) {
+    if (onay != true || !mounted) return;
+
+    // Sayfa signOut sırasında kapansa bile yığın temizlenebilsin.
+    final navigator = Navigator.of(context);
+
+    // signOut'tan önce 'direkler' dinleyicileri kapansın: liste ağaçtan
+    // kaldırılır ve StreamBuilder'ların dispose olduğu frame beklenir.
+    setState(() => _cikisYapiliyor = true);
+    await WidgetsBinding.instance.endOfFrame;
+
+    try {
       await FirebaseAuth.instance.signOut();
+    } catch (e) {
       if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const LoginPage()),
+      setState(() => _cikisYapiliyor = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Hata: $e'), backgroundColor: AppColors.error),
       );
+      return;
     }
+
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (context) => const LoginPage()),
+      (route) => false,
+    );
   }
 
   void _yeniDirekDialog() {
@@ -771,7 +789,7 @@ class _DirekDikimiPageState extends State<DirekDikimiPage>
           IconButton(
             icon: const Icon(Icons.logout, color: Colors.white),
             tooltip: 'Çıkış yap',
-            onPressed: _cikisYap,
+            onPressed: _cikisYapiliyor ? null : _cikisYap,
           ),
         ],
         bottom: TabBar(
@@ -786,13 +804,15 @@ class _DirekDikimiPageState extends State<DirekDikimiPage>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _buildListe(tamamlanmis: false),
-          _buildListe(tamamlanmis: true),
-        ],
-      ),
+      body: _cikisYapiliyor
+          ? const Center(child: CircularProgressIndicator())
+          : TabBarView(
+              controller: _tabController,
+              children: [
+                _buildListe(tamamlanmis: false),
+                _buildListe(tamamlanmis: true),
+              ],
+            ),
       floatingActionButton: (_isKepceci && _tabController.index == 0)
           ? FloatingActionButton.extended(
               onPressed: _yeniDirekDialog,
