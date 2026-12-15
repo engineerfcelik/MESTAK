@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.local
+.env
+.env.*
+!.env.example
+*.log
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+# Emülatör dışa aktarımları gerçek veri içerebilir
+emulator-data/
+# Gerçek kullanıcı verisi içeren dışa aktarımlar asla depoya girmesin
+auth-export*.json

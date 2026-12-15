@@ -1,0 +1,63 @@
+@import 'tailwindcss';
+
+/*
+ * Tema değişkenleri. Görünümü değiştirmek için yalnızca bu blok düzenlenir;
+ * bileşenler renkleri sabit değer olarak değil, bu adlarla (bg-ana, text-metin...) kullanır.
+ */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+
+  --color-ana: #12263a;
+  --color-vurgu: #f2a900;
+  --color-zemin: #f4f6f8;
+  --color-kart: #ffffff;
+  --color-kenar: #d5dde5;
+  --color-metin: #14202b;
+  --color-metin-2: #4b5968;
+  --color-tehlike: #b42318;
+
+  --color-uyari-zemin: #fff6dd;
+  --color-uyari-kenar: #e8c766;
+  --color-uyari-metin: #5a4300;
+
+  --color-bilgi-zemin: #eaf2f7;
+  --color-bilgi-kenar: #b7cedd;
+
+  --color-aktif-zemin: #e3f4ea;
+  --color-aktif-metin: #14612f;
+  --color-pasif-zemin: #eef0f2;
+  --color-pasif-metin: #4b5563;
+
+  --radius-kart: 12px;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background: var(--color-zemin);
+    color: var(--color-metin);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.55;
+    font-feature-settings: 'cv11', 'ss03';
+  }
+
+  /*
+   * Odak halkası: içte beyaz, dışta lacivert. Hem açık hem lacivert zeminde
+   * en az 3:1 kontrast verir.
+   */
+  :focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 0;
+    box-shadow: 0 0 0 4px var(--color-ana);
+  }
+
+  ::backdrop {
+    background: rgb(18 38 58 / 0.55);
+  }
+}
