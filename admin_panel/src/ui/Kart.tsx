@@ -15,7 +15,9 @@ export function Kart({ baslik, aciklama, sag, dolgu = true, className = '', chil
   return (
     <section className={`rounded-kart border border-kenar bg-kart ${className}`}>
       {baslik && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-kenar px-6 py-4">
+        <header
+          className={`flex flex-wrap items-start justify-between gap-3 px-6 py-4 ${children ? 'border-b border-kenar' : ''}`}
+        >
           <div className="min-w-0">
             <h2 className="text-lg font-semibold text-metin">{baslik}</h2>
             {aciklama && <p className="mt-0.5 text-sm text-metin-2">{aciklama}</p>}

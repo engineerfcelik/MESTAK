@@ -1,5 +1,6 @@
-import { Link, NavLink } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { Dugme, Rozet } from '../ui';
+import { Logo } from './Logo';
 
 export type MenuOgesi = {
   to: string;
@@ -11,9 +12,11 @@ export type MenuOgesi = {
 };
 
 export type MenuKullanici = {
-  kullaniciAdi: string;
+  adSoyad: string;
   /** Ör. "OFİS · admin" */
   kapsamRol: string;
+  /** Ör. "Kapsam: MERKEZ, OVACIK" */
+  kapsam: string;
 };
 
 type Props = {
@@ -22,18 +25,6 @@ type Props = {
   onCikis: () => void;
 };
 
-function Logo() {
-  return (
-    <Link to="/" className="flex min-h-11 items-center gap-3 py-3" aria-label="MESTAK ana sayfa">
-      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
-        <rect width="36" height="36" rx="8" fill="var(--color-ana)" />
-        <path d="M20.5 5 9 20h7l-1.5 11L27 15h-7.5z" fill="var(--color-vurgu)" />
-      </svg>
-      <span className="text-lg font-extrabold tracking-wide text-ana">MESTAK</span>
-    </Link>
-  );
-}
-
 const ortakOge =
   'flex min-h-11 items-center gap-2 border-b-[3px] px-1 text-sm font-semibold md:min-h-[72px]';
 
@@ -41,7 +32,7 @@ export function UstMenu({ menu, kullanici, onCikis }: Props) {
   return (
     <header className="border-b border-kenar bg-kart">
       <div className="mx-auto flex min-h-[72px] max-w-[1200px] flex-wrap items-center gap-x-8 gap-y-1 px-4 sm:px-6">
-        <Logo />
+        <Logo to="/" />
 
         <nav aria-label="Ana menü" className="order-last w-full md:order-none md:w-auto md:flex-1">
           <ul className="m-0 flex list-none flex-wrap gap-x-6 p-0">
@@ -76,8 +67,9 @@ export function UstMenu({ menu, kullanici, onCikis }: Props) {
 
         <div className="ml-auto flex items-center gap-4 py-2">
           <div className="text-right leading-tight">
-            <p className="text-sm font-semibold text-metin">{kullanici.kullaniciAdi}</p>
+            <p className="text-sm font-semibold text-metin">{kullanici.adSoyad}</p>
             <p className="text-xs text-metin-2">{kullanici.kapsamRol}</p>
+            <p className="text-xs text-metin-2">{kullanici.kapsam}</p>
           </div>
           <Dugme tur="ikincil" onClick={onCikis}>
             Çıkış yap
