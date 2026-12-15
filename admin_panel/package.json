@@ -14,7 +14,10 @@
     "seed": "node scripts/emulator-seed.mjs",
     "seed:kisi": "node scripts/emulator-kisi.mjs",
     "seed:neden": "node scripts/emulator-neden.mjs",
-    "seed:kisi-ekle": "node scripts/emulator-kisi.mjs ekle"
+    "seed:kisi-ekle": "node scripts/emulator-kisi.mjs ekle",
+    "test:kurallar": "firebase emulators:exec --only firestore --config rules/firebase.kural-testi.json --project demo-mestak-kural \"vitest run -c rules/vitest.kural.config.ts\"",
+    "emulators:onerili": "firebase emulators:start --only auth,firestore --config rules/firebase.panel-onerili.json --project demo-mestak",
+    "test:kurallar:mutasyon": "firebase emulators:exec --only firestore --config rules/firebase.kural-testi.json --project demo-mestak-kural \"node rules/mutasyon.mjs\""
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -28,6 +31,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
