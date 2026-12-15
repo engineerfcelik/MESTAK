@@ -55,6 +55,11 @@ export function rolDegistirebilirMi(yonetici: Pick<Yonetici, 'role' | 'mp'>): bo
   return adminMi(yonetici.role) && mpNormalize(yonetici.mp) === OFIS;
 }
 
+/** Mesai neden listesini (config/mesai_nedenleri) yalnızca mp=='OFİS' olan yönetici düzenleyebilir; diğerleri salt okunur görür. */
+export function nedenListesiDuzenleyebilirMi(yonetici: Pick<Yonetici, 'role' | 'mp'>): boolean {
+  return adminMi(yonetici.role) && mpNormalize(yonetici.mp) === OFIS;
+}
+
 /** Mevcut bir kişinin alanlarında yapılacak değişikliğin izin kontrolü. */
 export function degisiklikKontrol(
   yonetici: Yonetici,

@@ -29,10 +29,16 @@ function Salt({ etiket, children }: { etiket: string; children: ReactNode }) {
   );
 }
 
-type Props = { kayit: PersonelKaydi | null; yonetici: PanelKullanicisi; onKapat: () => void };
+type Props = {
+  kayit: PersonelKaydi | null;
+  yonetici: PanelKullanicisi;
+  onKapat: () => void;
+  /** Formda kaydedilmemiş değişiklik olup olmadığı değişince çağrılır. */
+  onKirli?: (kirli: boolean) => void;
+};
 
 /** Sağ paneldeki "Kişiyi düzenle" kartı. Kişi değişince (key) form sıfırlanır. */
-export function PersonelDuzenle({ kayit, yonetici, onKapat }: Props) {
+export function PersonelDuzenle({ kayit, yonetici, onKapat, onKirli }: Props) {
   if (!kayit) {
     return (
       <Kart baslik="Kişi bilgileri">
@@ -40,10 +46,10 @@ export function PersonelDuzenle({ kayit, yonetici, onKapat }: Props) {
       </Kart>
     );
   }
-  return <Form key={kayit.id} kayit={kayit} yonetici={yonetici} onKapat={onKapat} />;
+  return <Form key={kayit.id} kayit={kayit} yonetici={yonetici} onKapat={onKapat} onKirli={onKirli} />;
 }
 
-function Form({ kayit, yonetici: panelYoneticisi, onKapat }: Props & { kayit: PersonelKaydi }) {
+function Form({ kayit, yonetici: panelYoneticisi, onKapat, onKirli }: Props & { kayit: PersonelKaydi }) {
   const yonetici = useMemo(
     () => ({ uid: panelYoneticisi.uid, role: panelYoneticisi.rol, mp: panelYoneticisi.mp }),
     [panelYoneticisi],
@@ -72,6 +78,11 @@ function Form({ kayit, yonetici: panelYoneticisi, onKapat }: Props & { kayit: Pe
   // Form açıkken belge sunucuda değiştiyse uyarı; kullanıcının yazdıkları silinmez.
   const sunucuDegisti = degisenAlanlar(temel.form, canliForm).length > 0;
   const degisiklikVar = degisenAlanlar(temel.form, form).length > 0;
+
+  useEffect(() => {
+    onKirli?.(degisiklikVar);
+    return () => onKirli?.(false);
+  }, [degisiklikVar, onKirli]);
 
   const rolK = rolKilidi(yonetici, kayit);
   const mpK = mpKilidi(yonetici, kayit);

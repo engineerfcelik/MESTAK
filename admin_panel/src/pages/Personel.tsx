@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useYetkiliKullanici } from '../auth';
 import { BaslikBandi, Icerik } from '../layout';
+import { gecisKarari } from '../lib/gecis';
 import { kapsamEtiketi } from '../lib/mpKapsami';
 import { kapsamdakiler, listeyiHazirla, VARSAYILAN_FILTRELER, type Filtreler } from '../lib/personel';
 import { OFIS } from '../lib/sabitler';
@@ -8,6 +9,7 @@ import { FiltreKarti } from '../personel/FiltreKarti';
 import { PersonelDuzenle } from '../personel/PersonelDuzenle';
 import { PersonelTablosu } from '../personel/PersonelTablosu';
 import { usePersonelListesi } from '../personel/usePersonelListesi';
+import { KaydedilmemisOnayi, useKaydedilmemisKoruma } from '../ortak/useKaydedilmemisKoruma';
 import { Dugme, Kart, ListeHatasi } from '../ui';
 
 export function Personel() {
@@ -16,6 +18,19 @@ export function Personel() {
   const [sorgu, setSorgu] = useState('');
   const [filtreler, setFiltreler] = useState<Filtreler>(VARSAYILAN_FILTRELER);
   const [seciliId, setSeciliId] = useState<string | null>(null);
+  const [kirli, setKirli] = useState(false);
+  // Kaydedilmemiş değişiklik varken başka satıra tıklanırsa hedef burada bekler ve onay sorulur.
+  const [bekleyenId, setBekleyenId] = useState<string | null>(null);
+  const ayrilmaOnayi = useKaydedilmemisKoruma(kirli);
+
+  const satirSec = (id: string) => {
+    if (gecisKarari(kirli, seciliId, id) === 'sor') setBekleyenId(id);
+    else setSeciliId(id);
+  };
+  const kapat = () => {
+    setSeciliId(null);
+    setKirli(false);
+  };
 
   const kapsamKayitlari = useMemo(
     () => (sonuc.durum === 'hazir' ? kapsamdakiler(sonuc.kayitlar, kullanici.mp) : []),
@@ -92,13 +107,23 @@ export function Personel() {
               </div>
             )}
             {sonuc.durum === 'hazir' && gorunen.length > 0 && (
-              <PersonelTablosu kayitlar={gorunen} seciliId={secili?.id ?? null} onSec={setSeciliId} />
+              <PersonelTablosu kayitlar={gorunen} seciliId={secili?.id ?? null} onSec={satirSec} />
             )}
           </Kart>
 
-          <PersonelDuzenle kayit={secili} yonetici={kullanici} onKapat={() => setSeciliId(null)} />
+          <PersonelDuzenle kayit={secili} yonetici={kullanici} onKapat={kapat} onKirli={setKirli} />
         </div>
       </Icerik>
+      {ayrilmaOnayi}
+      <KaydedilmemisOnayi
+        acik={bekleyenId !== null}
+        onSil={() => {
+          setSeciliId(bekleyenId);
+          setKirli(false);
+          setBekleyenId(null);
+        }}
+        onVazgec={() => setBekleyenId(null)}
+      />
     </>
   );
 }

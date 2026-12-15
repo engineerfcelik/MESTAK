@@ -42,10 +42,13 @@ if (!(await emulatorMu())) {
 }
 
 export const baslik = { 'Content-Type': 'application/json', Authorization: 'Bearer owner' };
-const BELGELER = `http://${FIRESTORE_HOST}/v1/projects/${PROJE}/databases/(default)/documents/users`;
+const KOK = `http://${FIRESTORE_HOST}/v1/projects/${PROJE}/databases/(default)/documents`;
+const BELGELER = `${KOK}/users`;
 
 function deger(v) {
   if (v instanceof Date) return { timestampValue: v.toISOString() };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(deger) } };
+  if (v !== null && typeof v === 'object') return { mapValue: { fields: alanlar(v) } };
   if (typeof v === 'boolean') return { booleanValue: v };
   if (typeof v === 'number') return { integerValue: String(v) };
   return { stringValue: String(v) };
@@ -103,4 +106,19 @@ export async function hesapOlustur(eposta) {
     if (giris.localId) return giris.localId;
   }
   throw new Error(`Hesap oluşturulamadı: ${eposta} (${kayit.error?.message ?? 'bilinmeyen'})`);
+}
+
+/** Başka bir koleksiyondaki belgeyi (ör. config/mesai_nedenleri) tümüyle yazar; varsa önce siler. */
+export async function koleksiyonBelgeYaz(koleksiyon, id, nesne) {
+  await koleksiyonBelgeSil(koleksiyon, id);
+  const yanit = await fetch(`${KOK}/${koleksiyon}/${id}`, {
+    method: 'PATCH',
+    headers: baslik,
+    body: JSON.stringify({ fields: alanlar(nesne) }),
+  });
+  if (!yanit.ok) throw new Error(`Belge yazılamadı: ${koleksiyon}/${id} (${yanit.status})`);
+}
+
+export async function koleksiyonBelgeSil(koleksiyon, id) {
+  await fetch(`${KOK}/${koleksiyon}/${id}`, { method: 'DELETE', headers: baslik });
 }

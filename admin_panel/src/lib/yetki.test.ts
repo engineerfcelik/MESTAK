@@ -3,6 +3,7 @@ import {
   atanabilirMpler,
   degisiklikKontrol,
   mpAtanabilirMi,
+  nedenListesiDuzenleyebilirMi,
   rolDegistirebilirMi,
   yeniKisiKontrol,
   type IhlalKodu,
@@ -235,5 +236,25 @@ describe('yeniKisiKontrol', () => {
 
   it('OM geçersizse reddedilir', () => {
     expect(kodlar(yeniKisiKontrol(ofis, { mp: 'MERKEZ', om: 'X OM' }))).toEqual(['GECERSIZ_OM']);
+  });
+});
+
+describe('nedenListesiDuzenleyebilirMi', () => {
+  it('yalnızca mp==OFİS olan yönetici düzenleyebilir', () => {
+    expect(nedenListesiDuzenleyebilirMi(ofis)).toBe(true);
+    expect(nedenListesiDuzenleyebilirMi({ role: 'ADMİN', mp: ' ofis\n' })).toBe(true);
+  });
+  it('diğer MP yöneticileri düzenleyemez', () => {
+    for (const mp of MP_LISTESI.filter((m) => m !== 'OFİS')) {
+      expect(nedenListesiDuzenleyebilirMi({ role: 'admin', mp })).toBe(false);
+    }
+    expect(nedenListesiDuzenleyebilirMi(merkez)).toBe(false);
+    expect(nedenListesiDuzenleyebilirMi(bakim)).toBe(false);
+  });
+  it('yönetici olmayan OFİS kaydı veya tanınmayan/boş MP düzenleyemez', () => {
+    expect(nedenListesiDuzenleyebilirMi(sade)).toBe(false);
+    expect(nedenListesiDuzenleyebilirMi({ role: 'admin', mp: '' })).toBe(false);
+    expect(nedenListesiDuzenleyebilirMi({ role: 'admin', mp: 'BİLİNMEYEN' })).toBe(false);
+    expect(nedenListesiDuzenleyebilirMi({ role: undefined, mp: 'OFİS' })).toBe(false);
   });
 });

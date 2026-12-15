@@ -3,6 +3,7 @@
 // Kullanım: önce `npm run emulators`, sonra `npm run seed`.
 
 import { belgeSil, belgeYaz, hesapOlustur, PAROLA } from './emulator-ortak.mjs';
+import { nedenleriYaz } from './emulator-neden.mjs';
 
 // --- Giriş yapabilen demo hesaplar -----------------------------------------------------------
 const HESAPLAR = [
@@ -82,4 +83,5 @@ for (let i = 0; i < ADLAR.length; i++) {
   sayac++;
 }
 console.log(`\n${sayac} sahte kişi yazıldı (demo-kisi-01 … demo-kisi-${sayac}).`);
+console.log(`config/mesai_nedenleri → ${await nedenleriYaz('tam')}`);
 console.log(`Hazır. Parola (giriş hesaplarının hepsi için): ${PAROLA}`);
