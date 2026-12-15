@@ -128,3 +128,15 @@ describe.each(YONETICILER)('mobil uyumluluk — %s (home_page Kullanıcı ekle)'
     if (uid === 'ofis') await assertSucceeds(addDoc(collection(db(uid), 'users'), mobilBelge('OFİS', 1)));
   });
 });
+
+// ESKİ SÜRÜMLER (git geçmişi, salt okuma): 1.1.1 ve 1.2.0'ın Firestore erişimi güncel kodla AYNI (aynı sorgular,
+// aynı koleksiyonlar; test grupları yukarıda). Tek fark 1.1.0 (7658bf3): mesai/onay ekranı kişi bilgisini
+// documentId whereIn yerine her mesaj için tek tek users.doc(userId).get() ile çekiyordu — hesapsız (otomatik kimlikli)
+// kayıtlar dahil, başkasının belgesi.
+describe.each(HERKES)('mobil uyumluluk — %s (eski sürüm 1.1.0: users.doc(userId).get)', (uid) => {
+  it('başka kullanıcının ve hesapsız kaydın belgesi tek tek okunur; olmayan belge de okunur (exists=false)', async () => {
+    await assertSucceeds(getDoc(doc(db(uid), 'users', 'hedef-eflani')));
+    await assertSucceeds(getDoc(doc(db(uid), 'users', 'kullanici')));
+    await assertSucceeds(getDoc(doc(db(uid), 'users', 'yok-boyle-bir-belge')));
+  });
+});

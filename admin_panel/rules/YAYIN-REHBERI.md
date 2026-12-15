@@ -90,3 +90,14 @@ Geri alınca kurallar yine `if true`'ya döner (açık durum); bu yüzden asıl 
 - `users` oluşturmada MP kapsamı zorlanmaz (mobil uyumluluk); yalnız OFİS MP'sine/admin rolüyle ekleme OFİS yöneticisine bağlı.
 - `aktif:false` hesapların veri erişimi KAPATILMADI (davranış değişikliği; karar sizin). Açmak için kuralda `hesapVar()` içine `&& ben().get('aktif', true) != false` eklenir.
 - Bu kurallar istemci hilesine karşı korur ama App Check yoktur; API anahtarı olan biri yine de geçerli bir hesapla giriş yapmak zorundadır.
+
+## 6. Canlı veri ön kontrolü (salt okuma, 2026-12-15) ve eski sürümler
+
+Auth dışa aktarımı + `users` okuması yapıldı (yazma/silme yok; geçici dosya silindi; kişisel veri kaydedilmedi). Sayılar:
+
+- Auth hesabı 18; **18'inin de** `users/{uid}` belgesi var.
+- `users` 88 belge: role `user` 72, `admin` 16. Auth hesaplarının role'ü: `admin` 16, `user` 2. Bozuk yazım (`ADMİN`/`ADMIN`/`Admin`/boşluklu) **0**.
+- Auth + `admin` 16: mp `OFİS` 6, `MERKEZ` 5, `BAKIM` 2, `EFLANİ MP` 1, `ESKİPAZAR MP` 1, `YENİCE MP` 1. Tam eşleşmeyen (boşluk, I/İ, satır sonu) yok; hepsi kuraldaki MP listesiyle eşleşiyor.
+- Yayından sonra yönetici işlemi yapamayacak hesap: **0**; veriye hiç erişemeyecek (belgesiz) hesap: **0**.
+
+Eski uygulama sürümleri (git geçmişi): 1.1.1 ve 1.2.0'ın Firestore erişimi güncel kodla aynı. 1.1.0 yalnızca kişi bilgisini `users.doc(userId).get()` ile tek tek okuyordu; kurallar buna izin verir (testte). Eski sürümlerde ek bir yazma deseni yok.
