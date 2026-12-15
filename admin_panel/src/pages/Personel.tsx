@@ -5,7 +5,7 @@ import { kapsamEtiketi } from '../lib/mpKapsami';
 import { kapsamdakiler, listeyiHazirla, VARSAYILAN_FILTRELER, type Filtreler } from '../lib/personel';
 import { OFIS } from '../lib/sabitler';
 import { FiltreKarti } from '../personel/FiltreKarti';
-import { PersonelOzeti } from '../personel/PersonelOzeti';
+import { PersonelDuzenle } from '../personel/PersonelDuzenle';
 import { PersonelTablosu } from '../personel/PersonelTablosu';
 import { usePersonelListesi } from '../personel/usePersonelListesi';
 import { Dugme, Kart, ListeHatasi } from '../ui';
@@ -38,7 +38,7 @@ export function Personel() {
       <BaslikBandi
         yol={['Yönetim paneli', 'Personel']}
         baslik="Personel"
-        aciklama="Kapsamındaki kişileri ara ve bilgilerine bak. Düzenleme ve yeni kişi ekleme sonraki adımlarda açılacak."
+        aciklama="Kapsamındaki kişileri ara, bilgilerini düzenle. Yeni kişi ekleme sonraki adımda açılacak."
         etiket={kapsamEtiketi(kullanici.mp)}
         aksiyon={
           <Dugme disabled title="Kişi ekleme 8. adımda açılacak">
@@ -96,7 +96,7 @@ export function Personel() {
             )}
           </Kart>
 
-          <PersonelOzeti kayit={secili} />
+          <PersonelDuzenle kayit={secili} yonetici={kullanici} onKapat={() => setSeciliId(null)} />
         </div>
       </Icerik>
     </>

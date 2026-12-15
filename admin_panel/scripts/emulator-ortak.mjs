@@ -45,6 +45,7 @@ export const baslik = { 'Content-Type': 'application/json', Authorization: 'Bear
 const BELGELER = `http://${FIRESTORE_HOST}/v1/projects/${PROJE}/databases/(default)/documents/users`;
 
 function deger(v) {
+  if (v instanceof Date) return { timestampValue: v.toISOString() };
   if (typeof v === 'boolean') return { booleanValue: v };
   if (typeof v === 'number') return { integerValue: String(v) };
   return { stringValue: String(v) };

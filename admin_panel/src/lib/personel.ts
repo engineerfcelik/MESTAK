@@ -17,6 +17,11 @@ export type PersonelKaydi = {
   kullaniciAdi: string;
   sicil: string;
   unvan: string;
+  /** Belgede unvan alanı var mı? Yoksa mobil uygulama çöktüğü için ilk kayıtta boş metinle yazılır. */
+  unvanVar: boolean;
+  /** Belgedeki sicilin türü: tipi korunarak yazılır. */
+  sicilTipi: 'sayi' | 'metin' | 'yok';
+  yaka: string;
   bolge: string;
   dom: string;
   /** Ham telefon. Listede gösterilmez; özet panelinde maskeli gösterilir. */
@@ -51,6 +56,9 @@ export function personelKaydiOlustur(id: string, veri: Record<string, unknown>):
     kullaniciAdi: metin(veri.kullaniciAdi),
     sicil: metin(veri.sicil),
     unvan: metin(veri.unvan),
+    unvanVar: typeof veri.unvan === 'string',
+    sicilTipi: typeof veri.sicil === 'number' ? 'sayi' : typeof veri.sicil === 'string' ? 'metin' : 'yok',
+    yaka: metin(veri.yaka),
     bolge: metin(veri['bölge']),
     dom: metin(veri.dom),
     telefon: metin(veri.phone),

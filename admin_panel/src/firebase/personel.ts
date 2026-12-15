@@ -1,5 +1,5 @@
 // Veri katmanı: users koleksiyonunun anlık dinlenmesi yalnızca burada yapılır.
-import { collection, onSnapshot, query, where, type Unsubscribe } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, updateDoc, where, type Unsubscribe } from 'firebase/firestore';
 import { personelKaydiOlustur, type PersonelKaydi } from '../lib/personel';
 import { db } from './app';
 
@@ -55,4 +55,22 @@ export function personelDinle(
     zamanlayiciyiDurdur();
     iptal();
   };
+}
+
+/**
+ * users/{id} belgesinde YALNIZCA verilen alanları günceller. updateDoc kullanılır: belge baştan yazılmaz,
+ * verilmeyen alanlar (createdAt, yaka, bilinmeyenler…) olduğu gibi kalır ve hiçbir alan silinmez.
+ * Hata durumunda ham hata iletilmez; çağıran yalnızca başarı/başarısızlık öğrenir.
+ */
+export async function personelGuncelle(
+  id: string,
+  alanlar: Record<string, string | number>,
+): Promise<boolean> {
+  if (!id || Object.keys(alanlar).length === 0) return false;
+  try {
+    await updateDoc(doc(db, 'users', id), alanlar);
+    return true;
+  } catch {
+    return false;
+  }
 }

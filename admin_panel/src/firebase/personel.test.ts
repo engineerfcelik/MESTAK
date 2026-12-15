@@ -5,6 +5,8 @@ const m = vi.hoisted(() => ({
   where: vi.fn((alan: string, op: string, deger: unknown) => ({ alan, op, deger })),
   query: vi.fn((kaynak: unknown, ...kosullar: unknown[]) => ({ tur: 'sorgu', kaynak, kosullar })),
   onSnapshot: vi.fn(),
+  doc: vi.fn((_db: unknown, koleksiyon: string, id: string) => ({ yol: `${koleksiyon}/${id}` })),
+  updateDoc: vi.fn(),
 }));
 
 vi.mock('firebase/firestore', () => ({
@@ -12,10 +14,12 @@ vi.mock('firebase/firestore', () => ({
   where: m.where,
   query: m.query,
   onSnapshot: m.onSnapshot,
+  doc: m.doc,
+  updateDoc: m.updateDoc,
 }));
 vi.mock('./app', () => ({ db: { ad: 'db' } }));
 
-import { personelDinle, SUNUCU_BEKLEME_MS } from './personel';
+import { personelDinle, personelGuncelle, SUNUCU_BEKLEME_MS } from './personel';
 
 const HAM_METIN = 'HAM-HATA-METNI-GORUNMEMELI';
 
@@ -154,5 +158,24 @@ describe('personelDinle: hata', () => {
     abonelik().onError(new Error(HAM_METIN));
     vi.advanceTimersByTime(SUNUCU_BEKLEME_MS * 2);
     expect(onHata).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('personelGuncelle', () => {
+  it('users/{id} belgesine yalnızca verilen alanlarla updateDoc çağırır', async () => {
+    m.updateDoc.mockResolvedValue(undefined);
+    const alanlar = { adi: 'Yeni', sicil: 800123, 'bölge': 'EFLANİ' };
+    await expect(personelGuncelle('k1', alanlar)).resolves.toBe(true);
+    expect(m.updateDoc).toHaveBeenCalledTimes(1);
+    expect(m.updateDoc).toHaveBeenCalledWith({ yol: 'users/k1' }, alanlar);
+  });
+  it('boş alan listesinde veya kimlik yokken hiçbir şey yazmaz', async () => {
+    await expect(personelGuncelle('k1', {})).resolves.toBe(false);
+    await expect(personelGuncelle('', { adi: 'x' })).resolves.toBe(false);
+    expect(m.updateDoc).not.toHaveBeenCalled();
+  });
+  it('hatada ham hatayı atmaz/iletmez; yalnızca false döner', async () => {
+    m.updateDoc.mockRejectedValue(new Error(HAM_METIN));
+    await expect(personelGuncelle('k1', { adi: 'x' })).resolves.toBe(false);
   });
 });

@@ -73,6 +73,8 @@ for (let i = 0; i < ADLAR.length; i++) {
     om: i % 4 === 0 ? 'KARABÜK OM\n' : 'KARABÜK OM', // bazı kayıtlarda sonda satır boşluğu
     role: i === 5 ? 'admin' : i === 12 ? 'ADMİN' : i === 29 ? 'misafir' : 'user',
     yaka: i % 2 === 0 ? 'MAVİ' : 'BEYAZ',
+    createdAt: new Date('2024-03-01T09:00:00Z'), // panelin dokunmaması gereken alanlar (düzenleme testi)
+    mobilNotu: 'dokunma',
   };
   if (PASIFLER.has(i)) belge.aktif = false;
   if (i === 28) belge = { adi: 'Eksik', mp: 'BAKIM' }; // soyad, sicil, telefon, rol, om yok
