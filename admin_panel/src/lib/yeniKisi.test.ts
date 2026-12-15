@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOS_YENI_KISI, sicilKayitlidaVarMi, yeniKisiHazirla, type YeniKisiFormu } from './yeniKisi';
+import { BOS_YENI_KISI, sicilKayitlidaVarMi, yeniKisiHazirla, yeniKisiKirliMi, type YeniKisiFormu } from './yeniKisi';
 import { personelKaydiOlustur } from './personel';
 
 const ofis = { uid: 'u-ofis', role: 'admin', mp: 'OFİS' };
@@ -148,5 +148,27 @@ describe('yinelenen sicil', () => {
     expect(sicilKayitlidaVarMi([gorulmeyen], 777777)).not.toBeNull();
     expect(sicilKayitlidaVarMi(gorulenler, 777777)).toBeNull();
     expect(yeniKisiHazirla(merkez, form({ sicil: '777777', mp: 'MERKEZ' }), gorulenler).tamam).toBe(true);
+  });
+});
+
+describe('yeniKisiKirliMi (pencere kapatılırken onay)', () => {
+  const baslangic: YeniKisiFormu = { ...BOS_YENI_KISI, mp: 'BAKIM', om: 'KARABÜK OM' };
+  it('açıldığındaki haliyle aynıysa temiz (önceden seçili MP/OM değişiklik sayılmaz)', () => {
+    expect(yeniKisiKirliMi({ ...baslangic }, baslangic)).toBe(false);
+  });
+  it('yalnızca boşluk eklenmişse temiz', () => {
+    expect(yeniKisiKirliMi({ ...baslangic, adi: '   ' }, baslangic)).toBe(false);
+  });
+  it('herhangi bir alan yarım doluysa kirli', () => {
+    for (const alan of ['adi', 'soyadi', 'sicil', 'phone', 'unvan', 'bolge', 'dom'] as const) {
+      expect(yeniKisiKirliMi({ ...baslangic, [alan]: 'x' }, baslangic), alan).toBe(true);
+    }
+  });
+  it('MP veya OM seçimi değiştiyse kirli', () => {
+    expect(yeniKisiKirliMi({ ...baslangic, mp: 'MERKEZ' }, baslangic)).toBe(true);
+    expect(yeniKisiKirliMi({ ...baslangic, om: '' }, baslangic)).toBe(true);
+  });
+  it('doldurulup silinen alan tekrar temiz', () => {
+    expect(yeniKisiKirliMi({ ...baslangic, adi: '' }, baslangic)).toBe(false);
   });
 });

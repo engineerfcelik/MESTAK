@@ -3,6 +3,8 @@ import {
   aktifDegistir,
   birBasamakTasi,
   listelerAyniMi,
+  MADDE_EN_FAZLA,
+  maddeEklenebilirMi,
   maddeEkle,
   maddeSil,
   maddeTasi,
@@ -173,5 +175,13 @@ describe('seed JSON (lib/mesai_saatlerim_page.dart birebir)', () => {
   it('metinler olduğu gibi (normalize edilmeden) korunur', () => {
     expect(metinlerdenMaddeler(seed).map((x) => x.metin)).toEqual(seed);
     expect(seed.every((t) => { const s = metinDogrula(t, []); return s.tamam && s.metin === t; })).toBe(true);
+  });
+});
+
+describe('madde sayısı sınırı (Firestore kuralıyla aynı)', () => {
+  it('sınır 60 ve 59 maddeye kadar eklenebilir, 60 maddede eklenemez', () => {
+    expect(MADDE_EN_FAZLA).toBe(60);
+    expect(maddeEklenebilirMi(new Array(59).fill(0))).toBe(true);
+    expect(maddeEklenebilirMi(new Array(60).fill(0))).toBe(false);
   });
 });

@@ -16,7 +16,9 @@ import { MOBIL_FIRESTORE_OKUMUYOR } from '../lib/bayraklar';
 import {
   aktifDegistir,
   birBasamakTasi,
+  MADDE_EN_FAZLA,
   maddeEkle,
+  maddeEklenebilirMi,
   maddeSil,
   maddeTasi,
   metinDogrula,
@@ -63,6 +65,7 @@ export function NedenListesi() {
 
   const ekle = (e: FormEvent) => {
     e.preventDefault();
+    if (!maddeEklenebilirMi(taslak)) return setYeniHata(`Listede en fazla ${MADDE_EN_FAZLA} madde olabilir.`);
     const s = metinDogrula(yeniMetin, taslak);
     if (!s.tamam) return setYeniHata(s.hata);
     liste.duzenle(maddeEkle(taslak, s.metin, yeniId(taslak.map((m) => m.id))));

@@ -5,6 +5,11 @@ import { karsilastirmaAnahtari, temizle } from './normalize';
 
 export const METIN_EN_FAZLA = 150;
 
+/** Listedeki en çok madde sayısı. Firestore kuralı (rules/firestore.rules.onerisi) aynı sınırı uygular; ikisi birlikte değişmeli. */
+export const MADDE_EN_FAZLA = 60;
+
+export const maddeEklenebilirMi = (maddeler: readonly unknown[]): boolean => maddeler.length < MADDE_EN_FAZLA;
+
 /** Belge henüz yokken kullanılan sürüm değeri (çakışma denetiminde "yok" anlamına gelir). */
 export const BELGE_YOK = '__belge_yok__';
 

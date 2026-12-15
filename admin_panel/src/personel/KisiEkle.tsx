@@ -1,10 +1,11 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { PanelKullanicisi } from '../lib/oturum';
 import type { PersonelKaydi } from '../lib/personel';
 import type { AlanHatalari } from '../lib/personelDuzenle';
 import { OM_LISTESI } from '../lib/sabitler';
 import { atanabilirMpler } from '../lib/yetki';
-import { BOS_YENI_KISI, yeniKisiHazirla, type YeniKisiFormu } from '../lib/yeniKisi';
+import { BOS_YENI_KISI, yeniKisiHazirla, yeniKisiKirliMi, type YeniKisiFormu } from '../lib/yeniKisi';
+import { KaydedilmemisOnayi } from '../ortak/useKaydedilmemisKoruma';
 import { Alan, Bildirim, Dugme, Pencere, Secim } from '../ui';
 import { usePersonelKaydet } from './usePersonelKaydet';
 
@@ -19,22 +20,52 @@ type Props = {
 
 /** "Yeni kişi ekle": hesapsız kişi (yalnızca users belgesi). Pencere kapanınca içerik (form) sıfırlanır. */
 export function KisiEkle({ acik, ...diger }: Props) {
+  const [kirli, setKirli] = useState(false);
+  const [onayAcik, setOnayAcik] = useState(false);
+  // Alanlar yarım doluyken kapatma isteği (Vazgeç, Esc, arka plan) önce onaya gider.
+  const kapatmayiIste = () => {
+    if (kirli) setOnayAcik(true);
+    else diger.onKapat();
+  };
   return (
-    <Pencere acik={acik} baslik="Yeni kişi ekle" onKapat={diger.onKapat}>
-      <Icerik {...diger} />
-    </Pencere>
+    <>
+      <Pencere acik={acik} baslik="Yeni kişi ekle" onKapat={kapatmayiIste}>
+        <Icerik {...diger} onKapatIste={kapatmayiIste} onKirli={setKirli} />
+      </Pencere>
+      <KaydedilmemisOnayi
+        acik={acik && onayAcik}
+        onSil={() => {
+          setOnayAcik(false);
+          setKirli(false);
+          diger.onKapat();
+        }}
+        onVazgec={() => setOnayAcik(false)}
+      />
+    </>
   );
 }
 
-function Icerik({ yonetici, kayitlar, onKapat, onEklendi }: Omit<Props, 'acik'>) {
+function Icerik({
+  yonetici,
+  kayitlar,
+  onKapatIste,
+  onKirli,
+  onEklendi,
+}: Omit<Props, 'acik' | 'onKapat'> & { onKapatIste: () => void; onKirli: (kirli: boolean) => void }) {
   const { ekle, kaydediliyor } = usePersonelKaydet();
   const yoneticiNesnesi = useMemo(() => ({ uid: yonetici.uid, role: yonetici.rol, mp: yonetici.mp }), [yonetici]);
   const mpler = useMemo(() => atanabilirMpler(yoneticiNesnesi), [yoneticiNesnesi]);
-  const [form, setForm] = useState<YeniKisiFormu>({
+  const [baslangic] = useState<YeniKisiFormu>({
     ...BOS_YENI_KISI,
     mp: mpler.length === 1 ? mpler[0] : '',
     om: OM_LISTESI.length === 1 ? OM_LISTESI[0] : '',
   });
+  const [form, setForm] = useState<YeniKisiFormu>(baslangic);
+  const kirli = yeniKisiKirliMi(form, baslangic);
+  useEffect(() => {
+    onKirli(kirli);
+    return () => onKirli(false);
+  }, [kirli, onKirli]);
   const [hatalar, setHatalar] = useState<AlanHatalari>({});
   const [genelHata, setGenelHata] = useState('');
 
@@ -99,7 +130,7 @@ function Icerik({ yonetici, kayitlar, onKapat, onEklendi }: Omit<Props, 'acik'>)
         </Bildirim>
       )}
       <div className="flex flex-wrap justify-end gap-3 border-t border-kenar pt-4">
-        <Dugme tur="ikincil" onClick={onKapat} disabled={kaydediliyor}>
+        <Dugme tur="ikincil" onClick={onKapatIste} disabled={kaydediliyor}>
           Vazgeç
         </Dugme>
         <Dugme type="submit" disabled={kaydediliyor}>

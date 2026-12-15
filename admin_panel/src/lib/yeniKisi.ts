@@ -132,3 +132,8 @@ export function yeniKisiHazirla(
     },
   };
 }
+
+/** Form, açıldığındaki (varsayılan) haline göre değişti mi? Boşluk farkları değişiklik sayılmaz. */
+export function yeniKisiKirliMi(form: YeniKisiFormu, baslangic: YeniKisiFormu): boolean {
+  return (Object.keys(baslangic) as (keyof YeniKisiFormu)[]).some((k) => form[k].trim() !== baslangic[k].trim());
+}
