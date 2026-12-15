@@ -1,6 +1,10 @@
+import { useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Duzen } from '../layout';
+import { cikisKarari } from '../lib/gecis';
 import { kapsamEtiketi } from '../lib/mpKapsami';
+import { KirliSaglayici, useCikisIsareti, useKirliVarMi } from '../ortak/KirliBaglami';
+import { KaydedilmemisOnayi } from '../ortak/useKaydedilmemisKoruma';
 import { ustMenu } from '../menu';
 import { Yukleniyor } from '../ui';
 import { useOturum, useYetkiliKullanici } from './OturumBaglami';
@@ -33,17 +37,46 @@ export function GirisGerekmez() {
 
 /** Üst menüyü gerçek oturum verisiyle besleyen çerçeve. Yalnızca YetkiliGerekli içinde kullanılır. */
 export function OturumluDuzen() {
+  return (
+    <KirliSaglayici>
+      <CerceveIci />
+    </KirliSaglayici>
+  );
+}
+
+function CerceveIci() {
   const kullanici = useYetkiliKullanici();
   const { cikis } = useOturum();
+  const kirli = useKirliVarMi();
+  const cikisIsareti = useCikisIsareti();
+  const [cikisOnayiAcik, setCikisOnayiAcik] = useState(false);
+
+  // Kaydedilmemiş değişiklik varsa oturum KAPATILMADAN önce sorulur; onaylanırsa çıkış yapılır.
+  const cikisIste = () => {
+    if (cikisKarari(kirli) === 'sor') setCikisOnayiAcik(true);
+    else void cikis();
+  };
+
   return (
-    <Duzen
-      menu={ustMenu}
-      kullanici={{
-        adSoyad: kullanici.adSoyad,
-        kapsamRol: `${kullanici.mp} · ${kullanici.rol}`,
-        kapsam: kapsamEtiketi(kullanici.mp),
-      }}
-      onCikis={() => void cikis()}
-    />
+    <>
+      <Duzen
+        menu={ustMenu}
+        kullanici={{
+          adSoyad: kullanici.adSoyad,
+          kapsamRol: `${kullanici.mp} · ${kullanici.rol}`,
+          kapsam: kapsamEtiketi(kullanici.mp),
+        }}
+        onCikis={cikisIste}
+      />
+      <KaydedilmemisOnayi
+        acik={cikisOnayiAcik}
+        onSil={() => {
+          setCikisOnayiAcik(false);
+          if (cikisIsareti) cikisIsareti.current = true; // /giris yönlendirmesi sayfa korumasına takılmasın
+          void cikis();
+        }}
+        onVazgec={() => setCikisOnayiAcik(false)}
+      />
+    </>
   );
 }

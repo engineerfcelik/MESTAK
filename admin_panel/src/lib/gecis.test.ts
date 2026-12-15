@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ayrilmaKarari, gecisKarari } from './gecis';
+import { ayrilmaKarari, cikisKarari, gecisKarari } from './gecis';
 
 describe('gecisKarari (başka satıra geçiş)', () => {
   it('değişiklik yoksa her geçiş serbest', () => {
@@ -22,5 +22,14 @@ describe('ayrilmaKarari (sayfadan çıkış)', () => {
   it('kirli değilse veya aynı sayfada kalıyorsa sormaz', () => {
     expect(ayrilmaKarari(false, '/personel', '/neden-listesi')).toBe('gec');
     expect(ayrilmaKarari(true, '/personel', '/personel')).toBe('gec');
+  });
+});
+
+describe('cikisKarari (Çıkış yap)', () => {
+  it('kirliyken oturum kapatılmadan önce sorulur', () => {
+    expect(cikisKarari(true)).toBe('sor');
+  });
+  it('temizken doğrudan çıkılır', () => {
+    expect(cikisKarari(false)).toBe('cik');
   });
 });

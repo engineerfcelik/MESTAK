@@ -19,9 +19,10 @@ export type IhlalKodu =
   | 'MP_ATANAMAZ'
   | 'GECERSIZ_ROL'
   | 'GECERSIZ_MP'
-  | 'GECERSIZ_OM';
+  | 'GECERSIZ_OM'
+  | 'KENDI_DURUM';
 
-export type Ihlal = { alan: 'yonetici' | 'role' | 'mp' | 'om'; kod: IhlalKodu; mesaj: string };
+export type Ihlal = { alan: 'yonetici' | 'role' | 'mp' | 'om' | 'aktif'; kod: IhlalKodu; mesaj: string };
 export type Sonuc = { izinli: boolean; ihlaller: Ihlal[] };
 
 const MESAJ: Record<IhlalKodu, string> = {
@@ -34,6 +35,7 @@ const MESAJ: Record<IhlalKodu, string> = {
   GECERSIZ_ROL: 'Rol, listedeki değerlerden biri olmalı.',
   GECERSIZ_MP: 'MP, listedeki değerlerden biri olmalı.',
   GECERSIZ_OM: 'OM, listedeki değerlerden biri olmalı.',
+  KENDI_DURUM: 'Kendi hesabınızı pasife alamazsınız.',
 };
 
 const ihlal = (alan: Ihlal['alan'], kod: IhlalKodu): Ihlal => ({ alan, kod, mesaj: MESAJ[kod] });
@@ -126,4 +128,16 @@ export function yeniKisiKontrol(
   if (verildi(yeni.om) && omNormalize(yeni.om) === null) ihlaller.push(ihlal('om', 'GECERSIZ_OM'));
 
   return sonuc(ihlaller);
+}
+
+/**
+ * Pasife alma / yeniden etkinleştirme (aktif alanı): yönetici yalnızca kapsamındaki kişiler için yapabilir
+ * ve kendi kaydını değiştiremez.
+ */
+export function durumDegisiklikKontrol(yonetici: Yonetici, hedef: HedefKisi): Sonuc {
+  if (!adminMi(yonetici.role)) return sonuc([ihlal('yonetici', 'YONETICI_DEGIL')]);
+  if (!yonetici.uid || !hedef.uid) return sonuc([ihlal('yonetici', 'KIMLIK_YOK')]);
+  if (!mpGorulebilir(yonetici.mp, hedef.mp)) return sonuc([ihlal('yonetici', 'KAPSAM_DISI')]);
+  if (yonetici.uid === hedef.uid) return sonuc([ihlal('aktif', 'KENDI_DURUM')]);
+  return sonuc([]);
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   atanabilirMpler,
   degisiklikKontrol,
+  durumDegisiklikKontrol,
   mpAtanabilirMi,
   nedenListesiDuzenleyebilirMi,
   rolDegistirebilirMi,
@@ -256,5 +257,30 @@ describe('nedenListesiDuzenleyebilirMi', () => {
     expect(nedenListesiDuzenleyebilirMi({ role: 'admin', mp: '' })).toBe(false);
     expect(nedenListesiDuzenleyebilirMi({ role: 'admin', mp: 'BİLİNMEYEN' })).toBe(false);
     expect(nedenListesiDuzenleyebilirMi({ role: undefined, mp: 'OFİS' })).toBe(false);
+  });
+});
+
+describe('durumDegisiklikKontrol (pasife al / etkinleştir)', () => {
+  const hedef = (mp: string, uid = 'k1') => ({ uid, role: 'user', mp });
+  it('OFİS tüm kapsamdakileri pasife alabilir', () => {
+    for (const mp of MP_LISTESI) expect(durumDegisiklikKontrol(ofis, hedef(mp)).izinli).toBe(true);
+  });
+  it('MERKEZ yalnızca MERKEZ ve OVACIK kişilerini; BAKIM yalnızca BAKIM kişilerini', () => {
+    expect(durumDegisiklikKontrol(merkez, hedef('OVACIK')).izinli).toBe(true);
+    expect(kodlar(durumDegisiklikKontrol(merkez, hedef('BAKIM')))).toEqual(['KAPSAM_DISI']);
+    expect(durumDegisiklikKontrol(bakim, hedef('BAKIM')).izinli).toBe(true);
+    expect(kodlar(durumDegisiklikKontrol(bakim, hedef('MERKEZ')))).toEqual(['KAPSAM_DISI']);
+  });
+  it('kimse kendi kaydını pasife alamaz (OFİS dahil)', () => {
+    expect(kodlar(durumDegisiklikKontrol(ofis, { uid: ofis.uid, role: 'admin', mp: 'OFİS' }))).toEqual(['KENDI_DURUM']);
+    expect(kodlar(durumDegisiklikKontrol(merkez, { uid: merkez.uid, role: 'admin', mp: 'MERKEZ' }))).toEqual(['KENDI_DURUM']);
+  });
+  it('yönetici olmayan veya kimliksiz istek reddedilir', () => {
+    expect(kodlar(durumDegisiklikKontrol(sade, hedef('MERKEZ')))).toEqual(['YONETICI_DEGIL']);
+    expect(kodlar(durumDegisiklikKontrol(ofis, { uid: '', mp: 'MERKEZ' }))).toEqual(['KIMLIK_YOK']);
+  });
+  it('MP\'si bilinmeyen kaydı yalnızca OFİS pasife alabilir', () => {
+    expect(durumDegisiklikKontrol(ofis, hedef('BİLİNMEYEN')).izinli).toBe(true);
+    expect(durumDegisiklikKontrol(merkez, hedef('BİLİNMEYEN')).izinli).toBe(false);
   });
 });

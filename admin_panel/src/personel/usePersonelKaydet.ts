@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { personelGuncelle } from '../firebase/personel';
+import { personelAktifYaz, personelEkle, personelGuncelle } from '../firebase/personel';
+import type { YeniKisiBelgesi } from '../lib/yeniKisi';
 
 /** Kişi alanlarını kaydeder. Sayfalar Firestore'u doğrudan çağırmaz; bu kanca veri katmanına köprüdür. */
 export function usePersonelKaydet() {
@@ -12,5 +13,21 @@ export function usePersonelKaydet() {
       setKaydediliyor(false);
     }
   }, []);
-  return { kaydet, kaydediliyor };
+  const durumYaz = useCallback(async (id: string, aktif: boolean) => {
+    setKaydediliyor(true);
+    try {
+      return await personelAktifYaz(id, aktif);
+    } finally {
+      setKaydediliyor(false);
+    }
+  }, []);
+  const ekle = useCallback(async (belge: YeniKisiBelgesi) => {
+    setKaydediliyor(true);
+    try {
+      return await personelEkle(belge);
+    } finally {
+      setKaydediliyor(false);
+    }
+  }, []);
+  return { kaydet, kaydediliyor, durumYaz, ekle };
 }

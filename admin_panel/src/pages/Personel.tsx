@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useYetkiliKullanici } from '../auth';
 import { BaslikBandi, Icerik } from '../layout';
 import { gecisKarari } from '../lib/gecis';
@@ -6,11 +6,12 @@ import { kapsamEtiketi } from '../lib/mpKapsami';
 import { kapsamdakiler, listeyiHazirla, VARSAYILAN_FILTRELER, type Filtreler } from '../lib/personel';
 import { OFIS } from '../lib/sabitler';
 import { FiltreKarti } from '../personel/FiltreKarti';
+import { KisiEkle } from '../personel/KisiEkle';
 import { PersonelDuzenle } from '../personel/PersonelDuzenle';
 import { PersonelTablosu } from '../personel/PersonelTablosu';
 import { usePersonelListesi } from '../personel/usePersonelListesi';
 import { KaydedilmemisOnayi, useKaydedilmemisKoruma } from '../ortak/useKaydedilmemisKoruma';
-import { Dugme, Kart, ListeHatasi } from '../ui';
+import { Bildirim, Dugme, Kart, ListeHatasi } from '../ui';
 
 export function Personel() {
   const kullanici = useYetkiliKullanici();
@@ -19,6 +20,13 @@ export function Personel() {
   const [filtreler, setFiltreler] = useState<Filtreler>(VARSAYILAN_FILTRELER);
   const [seciliId, setSeciliId] = useState<string | null>(null);
   const [kirli, setKirli] = useState(false);
+  const [ekleAcik, setEkleAcik] = useState(false);
+  const [eklenen, setEklenen] = useState<string | null>(null);
+  useEffect(() => {
+    if (eklenen === null) return;
+    const t = setTimeout(() => setEklenen(null), 6000);
+    return () => clearTimeout(t);
+  }, [eklenen]);
   // Kaydedilmemiş değişiklik varken başka satıra tıklanırsa hedef burada bekler ve onay sorulur.
   const [bekleyenId, setBekleyenId] = useState<string | null>(null);
   const ayrilmaOnayi = useKaydedilmemisKoruma(kirli);
@@ -53,15 +61,20 @@ export function Personel() {
       <BaslikBandi
         yol={['Yönetim paneli', 'Personel']}
         baslik="Personel"
-        aciklama="Kapsamındaki kişileri ara, bilgilerini düzenle. Yeni kişi ekleme sonraki adımda açılacak."
+        aciklama="Kapsamındaki kişileri ara, bilgilerini düzenle, yeni kişi ekle."
         etiket={kapsamEtiketi(kullanici.mp)}
         aksiyon={
-          <Dugme disabled title="Kişi ekleme 8. adımda açılacak">
+          <Dugme onClick={() => setEkleAcik(true)} disabled={sonuc.durum !== 'hazir'}>
             Kişi ekle
           </Dugme>
         }
       />
       <Icerik className="space-y-6">
+        {eklenen !== null && (
+          <Bildirim tur="bilgi" rol="status">
+            Kişi eklendi: {eklenen}. Bu kişi için giriş hesabı oluşturulmadı.
+          </Bildirim>
+        )}
         <FiltreKarti
           yoneticiMp={kullanici.mp}
           tumKapsam={kullanici.mp === OFIS}
@@ -115,6 +128,16 @@ export function Personel() {
         </div>
       </Icerik>
       {ayrilmaOnayi}
+      <KisiEkle
+        acik={ekleAcik}
+        yonetici={kullanici}
+        kayitlar={kapsamKayitlari}
+        onKapat={() => setEkleAcik(false)}
+        onEklendi={(ad) => {
+          setEkleAcik(false);
+          setEklenen(ad);
+        }}
+      />
       <KaydedilmemisOnayi
         acik={bekleyenId !== null}
         onSil={() => {

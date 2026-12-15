@@ -8,3 +8,8 @@ export function gecisKarari(kirli: boolean, mevcutId: string | null, hedefId: st
 export function ayrilmaKarari(kirli: boolean, simdikiYol: string, hedefYol: string): 'gec' | 'sor' {
   return kirli && simdikiYol !== hedefYol ? 'sor' : 'gec';
 }
+
+/** "Çıkış yap" kararı: kaydedilmemiş değişiklik varsa oturumu kapatmadan ÖNCE sorulur. */
+export function cikisKarari(kirli: boolean): 'cik' | 'sor' {
+  return kirli ? 'sor' : 'cik';
+}

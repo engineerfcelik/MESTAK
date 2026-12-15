@@ -1,5 +1,16 @@
 // Veri katmanı: users koleksiyonunun anlık dinlenmesi yalnızca burada yapılır.
-import { collection, doc, onSnapshot, query, updateDoc, where, type Unsubscribe } from 'firebase/firestore';
+import {
+  addDoc,
+  collection,
+  doc,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  updateDoc,
+  where,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import type { YeniKisiBelgesi } from '../lib/yeniKisi';
 import { personelKaydiOlustur, type PersonelKaydi } from '../lib/personel';
 import { db } from './app';
 
@@ -69,6 +80,30 @@ export async function personelGuncelle(
   if (!id || Object.keys(alanlar).length === 0) return false;
   try {
     await updateDoc(doc(db, 'users', id), alanlar);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Hesapsız kişi ekler: yalnızca users koleksiyonunda belge (Auth hesabı YOK). Mobil uygulamadaki gibi
+ * .add() ile otomatik kimlik alır; createdAt sunucu zamanıdır. Başarıda yeni belgenin kimliği, hatada null döner.
+ */
+export async function personelEkle(belge: YeniKisiBelgesi): Promise<string | null> {
+  try {
+    const ref = await addDoc(collection(db, 'users'), { ...belge, createdAt: serverTimestamp() });
+    return ref.id;
+  } catch {
+    return null;
+  }
+}
+
+/** Pasife alma / yeniden etkinleştirme: YALNIZCA aktif alanını yazar (alan silinmez). */
+export async function personelAktifYaz(id: string, aktif: boolean): Promise<boolean> {
+  if (!id) return false;
+  try {
+    await updateDoc(doc(db, 'users', id), { aktif });
     return true;
   } catch {
     return false;

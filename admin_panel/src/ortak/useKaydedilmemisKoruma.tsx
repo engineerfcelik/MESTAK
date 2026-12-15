@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { ayrilmaKarari } from '../lib/gecis';
 import { OnayPenceresi } from '../ui';
+import { useCikisIsareti, useKirliBildir } from './KirliBaglami';
 
 /**
  * Kaydedilmemiş değişiklik varken (kirli) sayfadan çıkışı engeller: uygulama içi gezinmede
@@ -9,8 +10,11 @@ import { OnayPenceresi } from '../ui';
  * Dönen öğeyi sayfanın içinde bir yerde gösterin.
  */
 export function useKaydedilmemisKoruma(kirli: boolean) {
+  useKirliBildir(kirli); // "Çıkış yap" gibi çerçeve düğmeleri de bilsin
+  const cikiyor = useCikisIsareti();
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
+      cikiyor?.current !== true &&
       ayrilmaKarari(kirli, currentLocation.pathname, nextLocation.pathname) === 'sor',
   );
 

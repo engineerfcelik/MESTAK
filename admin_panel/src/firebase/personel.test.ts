@@ -7,6 +7,8 @@ const m = vi.hoisted(() => ({
   onSnapshot: vi.fn(),
   doc: vi.fn((_db: unknown, koleksiyon: string, id: string) => ({ yol: `${koleksiyon}/${id}` })),
   updateDoc: vi.fn(),
+  addDoc: vi.fn(),
+  serverTimestamp: vi.fn(() => ({ __sunucuZamani: true })),
 }));
 
 vi.mock('firebase/firestore', () => ({
@@ -16,10 +18,12 @@ vi.mock('firebase/firestore', () => ({
   onSnapshot: m.onSnapshot,
   doc: m.doc,
   updateDoc: m.updateDoc,
+  addDoc: m.addDoc,
+  serverTimestamp: m.serverTimestamp,
 }));
 vi.mock('./app', () => ({ db: { ad: 'db' } }));
 
-import { personelDinle, personelGuncelle, SUNUCU_BEKLEME_MS } from './personel';
+import { personelAktifYaz, personelDinle, personelEkle, personelGuncelle, SUNUCU_BEKLEME_MS } from './personel';
 
 const HAM_METIN = 'HAM-HATA-METNI-GORUNMEMELI';
 
@@ -177,5 +181,46 @@ describe('personelGuncelle', () => {
   it('hatada ham hatayı atmaz/iletmez; yalnızca false döner', async () => {
     m.updateDoc.mockRejectedValue(new Error(HAM_METIN));
     await expect(personelGuncelle('k1', { adi: 'x' })).resolves.toBe(false);
+  });
+});
+
+describe('personelEkle (hesapsız kişi)', () => {
+  const belge = {
+    adi: 'Yeni', soyadi: 'Kişi', sicil: 900001, phone: '', unvan: '', mp: 'MERKEZ', 'bölge': '', dom: '', om: 'KARABÜK OM',
+    role: 'user' as const, yaka: 'MAVİ' as const,
+  };
+  it('users koleksiyonuna addDoc ile (otomatik kimlik) ekler ve createdAt sunucu zamanıdır', async () => {
+    m.addDoc.mockResolvedValue({ id: 'otomatik-123' });
+    await expect(personelEkle(belge)).resolves.toBe('otomatik-123');
+    expect(m.addDoc).toHaveBeenCalledTimes(1);
+    const [koleksiyon, yazilan] = m.addDoc.mock.calls[0];
+    expect(koleksiyon).toEqual({ tur: 'koleksiyon', ad: 'users' });
+    expect(Object.keys(yazilan).sort()).toEqual([...Object.keys(belge), 'createdAt'].sort());
+    expect(yazilan.createdAt).toEqual({ __sunucuZamani: true });
+    expect(yazilan).not.toHaveProperty('aktif');
+  });
+  it('hatada ham hata iletilmez; null döner', async () => {
+    m.addDoc.mockRejectedValue(new Error(HAM_METIN));
+    await expect(personelEkle(belge)).resolves.toBeNull();
+  });
+});
+
+describe('personelAktifYaz (pasife al / etkinleştir)', () => {
+  it('pasife alma yalnızca { aktif: false } yazar', async () => {
+    m.updateDoc.mockResolvedValue(undefined);
+    await expect(personelAktifYaz('k1', false)).resolves.toBe(true);
+    expect(m.updateDoc).toHaveBeenCalledWith({ yol: 'users/k1' }, { aktif: false });
+  });
+  it('yeniden etkinleştirme yalnızca { aktif: true } yazar (alan silinmez)', async () => {
+    m.updateDoc.mockResolvedValue(undefined);
+    await personelAktifYaz('k1', true);
+    expect(m.updateDoc).toHaveBeenCalledWith({ yol: 'users/k1' }, { aktif: true });
+    expect(m.updateDoc.mock.calls[0][1]).toEqual({ aktif: true });
+  });
+  it('kimlik yoksa yazmaz; hatada false döner', async () => {
+    await expect(personelAktifYaz('', true)).resolves.toBe(false);
+    expect(m.updateDoc).not.toHaveBeenCalled();
+    m.updateDoc.mockRejectedValue(new Error(HAM_METIN));
+    await expect(personelAktifYaz('k1', false)).resolves.toBe(false);
   });
 });

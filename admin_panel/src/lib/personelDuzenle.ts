@@ -67,7 +67,7 @@ const ad = (alan: string) =>
   z.string().transform(kirp).pipe(z.string().min(1, `${alan} boş olamaz.`).max(80, `${alan} çok uzun.`));
 const serbest = (alan: string) => z.string().transform(kirp).pipe(z.string().max(120, `${alan} çok uzun.`));
 
-const ALAN_SEMALARI = {
+export const ALAN_SEMALARI = {
   adi: ad('Ad'),
   soyadi: ad('Soyad'),
   sicil: z
@@ -97,7 +97,7 @@ const ALAN_SEMALARI = {
 } satisfies Record<FormAlani, z.ZodType>;
 
 /** Telefonu kayıt biçimine getirir: ayraçlar atılır ("0500 000 10 03" → "05000001003"). */
-const telefonuSadelestir = (d: string) => d.replace(/[\s()-]/g, '');
+export const telefonuSadelestir = (d: string) => d.replace(/[\s()-]/g, '');
 
 /** Karşılaştırma için formu tek biçime getirir (boşluk kırpma; MP/OM/rol standart değere). */
 function karsilastirmaDegeri(alan: FormAlani, deger: string): string {
@@ -176,7 +176,7 @@ export function kaydetmeHazirla(
   if (!kontrol.izinli) {
     const ihlalHatalari: AlanHatalari = {};
     for (const i of kontrol.ihlaller) {
-      if (i.alan !== 'yonetici') ihlalHatalari[i.alan] = i.mesaj;
+      if (i.alan !== 'yonetici' && i.alan !== 'aktif') ihlalHatalari[i.alan] = i.mesaj;
     }
     return { tamam: false, neden: 'yetki', hatalar: ihlalHatalari, ihlaller: kontrol.ihlaller };
   }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import type { PanelKullanicisi } from '../lib/oturum';
-import { atanabilirMpler } from '../lib/yetki';
+import { MOBIL_AKTIF_KONTROLU_YOK } from '../lib/bayraklar';
+import { atanabilirMpler, durumDegisiklikKontrol } from '../lib/yetki';
 import { ROL_ETIKETI, telefonuMaskele, type PersonelKaydi } from '../lib/personel';
 import {
   degisenAlanlar,
@@ -54,7 +55,8 @@ function Form({ kayit, yonetici: panelYoneticisi, onKapat, onKirli }: Props & { 
     () => ({ uid: panelYoneticisi.uid, role: panelYoneticisi.rol, mp: panelYoneticisi.mp }),
     [panelYoneticisi],
   );
-  const { kaydet, kaydediliyor } = usePersonelKaydet();
+  const { kaydet, kaydediliyor, durumYaz } = usePersonelKaydet();
+  const [pasifOnayAcik, setPasifOnayAcik] = useState(false);
   // temel: formun açıldığı (veya son kaydedilen / "güncel veriyi yükle" ile alınan) sunucu hali.
   const [temel, setTemel] = useState(() => ({
     form: formuOlustur(kayit),
@@ -64,12 +66,12 @@ function Form({ kayit, yonetici: panelYoneticisi, onKapat, onKirli }: Props & { 
   const [form, setForm] = useState<FormDegerleri>(temel.form);
   const [hatalar, setHatalar] = useState<AlanHatalari>({});
   const [genelHata, setGenelHata] = useState<string | null>(null);
-  const [bildirim, setBildirim] = useState<'kaydedildi' | 'hata' | null>(null);
+  const [bildirim, setBildirim] = useState<'kaydedildi' | 'pasife-alindi' | 'etkinlestirildi' | 'hata' | null>(null);
   const [telefonAcik, setTelefonAcik] = useState(false);
   const [onay, setOnay] = useState<{ hazir: Hazir; adim: number } | null>(null);
 
   useEffect(() => {
-    if (bildirim !== 'kaydedildi') return;
+    if (bildirim === null || bildirim === 'hata') return;
     const t = setTimeout(() => setBildirim(null), 4000);
     return () => clearTimeout(t);
   }, [bildirim]);
@@ -164,6 +166,20 @@ function Form({ kayit, yonetici: panelYoneticisi, onKapat, onKirli }: Props & { 
     onKapat();
   };
 
+  const durumK = useMemo(
+    () => durumDegisiklikKontrol(yonetici, { uid: kayit.id, role: kayit.rolHam, mp: kayit.mpHam }),
+    [yonetici, kayit.id, kayit.rolHam, kayit.mpHam],
+  );
+  const pasif = kayit.durum === 'pasif';
+  const durumEngeli = durumK.izinli ? '' : (durumK.ihlaller[0]?.mesaj ?? 'Bu işlem için yetkiniz yok.');
+
+  const durumDegistir = async (aktif: boolean) => {
+    setPasifOnayAcik(false);
+    setBildirim(null);
+    const basarili = await durumYaz(kayit.id, aktif);
+    setBildirim(basarili ? (aktif ? 'etkinlestirildi' : 'pasife-alindi') : 'hata');
+  };
+
   const aktifOnay = onay?.hazir.onaylar[onay.adim];
   const hedefRol = onay?.hazir.alanlar.role ?? kayit.rol;
 
@@ -185,11 +201,18 @@ function Form({ kayit, yonetici: panelYoneticisi, onKapat, onKirli }: Props & { 
           <Salt etiket="Durum">
             <span className="flex flex-wrap items-center gap-3">
               <DurumRozeti kayit={kayit} />
-              <Dugme tur="tehlike" disabled title="Pasife alma 8. adımda eklenecek">
-                Pasife al…
-              </Dugme>
+{pasif ? (
+                <Dugme tur="ikincil" disabled={!durumK.izinli || kaydediliyor} onClick={() => void durumDegistir(true)}>
+                  Yeniden etkinleştir
+                </Dugme>
+              ) : (
+                <Dugme tur="tehlike" disabled={!durumK.izinli || kaydediliyor} onClick={() => setPasifOnayAcik(true)}>
+                  Pasife al…
+                </Dugme>
+              )}
             </span>
           </Salt>
+          {durumEngeli && <p className="pb-1 text-sm text-metin-2">{durumEngeli}</p>}
         </dl>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
@@ -282,6 +305,11 @@ function Form({ kayit, yonetici: panelYoneticisi, onKapat, onKirli }: Props & { 
             Kaydedildi.
           </Bildirim>
         )}
+        {(bildirim === 'pasife-alindi' || bildirim === 'etkinlestirildi') && (
+          <Bildirim tur="bilgi" rol="status">
+            {bildirim === 'pasife-alindi' ? 'Pasife alındı.' : 'Yeniden etkinleştirildi.'}
+          </Bildirim>
+        )}
         {bildirim === 'hata' && (
           <Bildirim tur="uyari" rol="alert">
             Kaydedilemedi, tekrar dene.
@@ -297,6 +325,26 @@ function Form({ kayit, yonetici: panelYoneticisi, onKapat, onKirli }: Props & { 
           </Dugme>
         </div>
       </form>
+
+      <OnayPenceresi
+        acik={pasifOnayAcik}
+        baslik={`${kayit.adSoyad || 'Bu kişi'} hesabını pasife al?`}
+        onayMetni="Pasife al"
+        tehlikeli
+        mesgul={kaydediliyor}
+        onOnay={() => void durumDegistir(false)}
+        onVazgec={() => setPasifOnayAcik(false)}
+      >
+        <div className="space-y-2">
+          <p>Geçmiş mesai kayıtları korunur. İstediğin zaman yeniden etkinleştirebilirsin.</p>
+          {MOBIL_AKTIF_KONTROLU_YOK && (
+            <Bildirim tur="uyari">
+              Mobil uygulama güncellenene kadar pasif kişi uygulamaya giriş yapmaya veya mavi yaka listesinde
+              görünmeye devam edebilir.
+            </Bildirim>
+          )}
+        </div>
+      </OnayPenceresi>
 
       <OnayPenceresi
         acik={onay !== null}
