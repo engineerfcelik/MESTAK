@@ -1,11 +1,187 @@
-rules_version = '2';
+// MESTAK — Firestore güvenlik kuralları (1. aşama)
+//
+// Ne yapar:
+//   1) Oturumsuz erişim yok; users/{uid} belgesi olmayan hesap hiçbir veriye erişemez
+//      (yalnızca kendi users belgesini okuyabilir: mobil giriş "belge yok" durumunu böyle işliyor).
+//   2) users: geçerli hesap okur; ekleme/güncelleme/silme yalnızca role=='admin' (küçük harf) yöneticilerde.
+//      Yönetici yalnızca kapsamındaki MP'lerdeki kişileri günceller (OFİS hepsi, MERKEZ -> MERKEZ+OVACIK,
+//      diğerleri kendi MP'si). role'ü yalnızca OFİS yöneticisi değiştirir; kimse kendi role/mp/aktif alanını değiştiremez.
+//   3) config/mesai_nedenleri: geçerli hesap okur, yalnızca OFİS yöneticisi yazar (en fazla 60 madde;
+//      madde içi yapıyı kural değil panel doğrular).
+//   4) mesailer, son_tarihler, gunluk_planlar, direkler: mobilin bugünkü davranışı korunur (geçerli hesap okur/yazar);
+//      araclar salt okunur; tanımsız her şey kapalı.
+// MP'ye göre OKUMA kısıtları 2. aşamadadır (dosya sonundaki tavsiye bölümü): mobil sorguları bozar.
+// Test ve yayın: admin_panel/rules/ (testler, YAYIN-REHBERI.md). Kaynak taslak: admin_panel/rules/firestore.rules.onerisi.
+//
+// NOT: users belgelerinin 70'inin kimliği Auth UID değildir (hesapsız mavi yaka kayıtları); kurallar
+// belge kimliğinin UID ile eşleşmesine dayanmaz, yalnızca "kendi belgesi" ayrımı için kullanır.
 
-// GEÇİCİ KURAL: yalnızca oturum açmış olmayı şart koşar.
-// Rol (admin/user) kontrolü YAPMAZ; kalıcı çözüm değildir.
+rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+
+    // ---------- Yardımcılar ----------
+    function girisli() { return request.auth != null; }
+
+    function benimYolum() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+
+    // Oturum açmış VE users/{uid} belgesi var.
+    function hesapVar() { return girisli() && exists(benimYolum()); }
+
+    function ben() { return get(benimYolum()).data; }
+
+    // role tam olarak küçük harf 'admin' (mobil uygulamanın yazdığı değer).
+    function admin() { return hesapVar() && ben().get('role', '') == 'admin'; }
+
+    // Yönetici MP'si: sondaki " MP" atılır ("OVACIK MP" == "OVACIK"). Panelin mpNormalize'ının
+    // kural dilindeki karşılığıdır; harf büyüklüğü/aksan farkları DESTEKLENMEZ (tam eşleşme).
+    function mpAnahtar(mp) { return mp is string ? mp.replace(' MP$', '') : ''; }
+
+    function benimMp() { return mpAnahtar(ben().get('mp', '')); }
+
+    function ofisAdmin() { return admin() && benimMp() == 'OFİS'; }
+
+    function bilinenMp(anahtar) {
+      return anahtar in ['MERKEZ', 'OVACIK', 'BAKIM', 'YENİCE', 'EFLANİ', 'ESKİPAZAR', 'OFİS'];
     }
+
+    // Yöneticinin kapsamı (panel: kapsamMpler): OFİS hepsi (+ bilinmeyen/boş MP'li kayıtlar),
+    // MERKEZ → MERKEZ+OVACIK, diğerleri yalnız kendi MP'si. Kapsamı bilinmeyen yönetici hiçbir şeye ulaşamaz.
+    function kapsamda(hedefMp) {
+      let m = benimMp();
+      let h = mpAnahtar(hedefMp);
+      return admin()
+        && (m == 'OFİS' || (m == 'MERKEZ' && h in ['MERKEZ', 'OVACIK']) || (m != 'MERKEZ' && bilinenMp(m) && h == m));
+    }
+
+    // ---------- users ----------
+    match /users/{id} {
+
+      // Kendi belgesi: belge olmasa da okunabilir (giriş akışı "bulunamadı" durumunu bununla ayırt eder).
+      allow get: if girisli() && (request.auth.uid == id || hesapVar());
+      allow list: if hesapVar();
+
+      // Alan kümeleri
+      // Yönetici güncellemesinde değişebilen alanlar (mobilin yazdığı alanlar + aktif).
+      function degisebilir() {
+        return ['adi', 'soyadi', 'sicil', 'phone', 'unvan', 'bölge', 'dom', 'om', 'mp', 'role', 'aktif', 'yaka'];
+      }
+      function yeniKeys() { return request.resource.data.keys(); }
+
+      // Yalnızca değişen alanların tür denetimi (kayıttaki eski/bozuk değerler güncellemeyi engellemesin).
+      // e: etkilenen (değişen) alan kümesi (Set; 'x in e' Set'te GÜVENİLİR DEĞİL, hasAny kullanılır). Kural dilinde ifade sayısı sınırlı (1000) olduğundan bir kez hesaplanıp geçirilir.
+      function turlerGecerli(e, v) {
+        return (!(e.hasAny(['adi'])) || v.adi is string)
+          && (!(e.hasAny(['soyadi'])) || v.soyadi is string)
+          && (!(e.hasAny(['phone'])) || v.phone is string)
+          && (!(e.hasAny(['unvan'])) || v.unvan is string)
+          && (!(e.hasAny(['bölge'])) || v['bölge'] is string)
+          && (!(e.hasAny(['dom'])) || v.dom is string)
+          && (!(e.hasAny(['om'])) || v.om is string)
+          && (!(e.hasAny(['yaka'])) || v.yaka is string)
+          && (!(e.hasAny(['sicil'])) || v.sicil is int || v.sicil is string)
+          && (!(e.hasAny(['aktif'])) || v.aktif is bool)
+          && (!(e.hasAny(['role'])) || v.role in ['user', 'admin'])
+          && (!(e.hasAny(['mp'])) || (v.mp is string && bilinenMp(mpAnahtar(v.mp)) && kapsamda(v.mp)));
+      }
+
+      // Yönetici güncellemesi (tek yerde, tek diff hesabıyla).
+      function guncellemeIzni(e) {
+        return admin()
+          && kapsamda(resource.data.get('mp', ''))
+          && e.hasOnly(degisebilir())
+          && turlerGecerli(e, request.resource.data)
+          // kendi belgesinde role/mp/aktif değişmez
+          && (request.auth.uid != id || !e.hasAny(['role', 'mp', 'aktif']))
+          // role yalnızca OFİS yöneticisi tarafından
+          && (!(e.hasAny(['role'])) || ofisAdmin());
+      }
+
+      // Oluşturma: mobil "Kullanıcı ekle" (.add) ile aynı alan kümesi (+ isteğe bağlı aktif).
+      // Mobil uyumluluk gereği MP kapsamı burada ZORLANMAZ (mobil diyalog her yöneticiye tüm MP'leri gösteriyor);
+      // yalnızca: rol 'user' (OFİS yöneticisi hariç), 'OFİS' MP'sini yalnızca OFİS yöneticisi atar. → 2. aşama notu.
+      allow create: if admin()
+        && yeniKeys().hasOnly(['adi', 'soyadi', 'sicil', 'phone', 'unvan', 'mp', 'bölge', 'dom', 'om', 'role', 'yaka', 'createdAt', 'aktif'])
+        && yeniKeys().hasAll(['adi', 'soyadi', 'mp', 'role'])
+        && request.resource.data.adi is string
+        && request.resource.data.soyadi is string
+        && request.resource.data.mp is string
+        && bilinenMp(mpAnahtar(request.resource.data.mp))
+        && (mpAnahtar(request.resource.data.mp) != 'OFİS' || ofisAdmin())
+        && request.resource.data.role in ['user', 'admin']
+        && (request.resource.data.role == 'user' || ofisAdmin())
+        && (!('createdAt' in yeniKeys()) || request.resource.data.createdAt == request.time)
+        && (!('aktif' in yeniKeys()) || request.resource.data.aktif is bool);
+
+      // Güncelleme: yalnızca yönetici, yalnızca kapsamındaki kişi, yalnızca izinli alanlar.
+      // users belgelerini mobil uygulama HİÇ güncellemiyor; yönetici olmayan kimse (kendisi dahil) yazamaz.
+      allow update: if guncellemeIzni(request.resource.data.diff(resource.data).affectedKeys());
+
+      // Silme: panel kalıcı silme yapmıyor, mobil de yapmıyor; yine de yalnızca kapsamdaki kişiler için yönetici, kendisi hariç.
+      allow delete: if admin() && request.auth.uid != id && kapsamda(resource.data.get('mp', ''));
+    }
+
+    // ---------- config/mesai_nedenleri ----------
+    match /config/mesai_nedenleri {
+      allow get, list: if hesapVar();
+
+      // MADDE BAZLI DOĞRULAMA KURALLARDA YAPILAMIYOR (ölçüldü, emülatör 1000 ifade sınırı):
+      // kural dilinde döngü yok; her madde için sabit indeksli denetim gerekir ve maliyeti büyük:
+      //   yalnız "map mi, 4 alanlı mı" denetimi ≈ 30 maddeye, tür denetimleri eklenince ≈ 10 maddeye,
+      //   metin uzunluğu da eklenince ≈ 8 maddeye kadar sığıyor. Gerçek liste 28 madde → mümkün değil.
+      // Bu yüzden kural: yazan yalnız OFİS yöneticisi + üst düzey alanlar + "liste" + en fazla 60 madde.
+      // id/metin/aktif/sira yapısını PANEL (zod, src/lib/nedenler.ts) doğrular; mobil okuyucu da savunmalı
+      // ayrıştırmalıdır (10. adım). Yazarın güvenilir (OFİS yöneticisi) olması riski sınırlar.
+
+      allow create, update: if ofisAdmin()
+        && request.resource.data.keys().hasOnly(['maddeler', 'guncellemeZamani', 'guncelleyen'])
+        && request.resource.data.keys().hasAll(['maddeler', 'guncellemeZamani', 'guncelleyen'])
+        && request.resource.data.maddeler is list
+        && request.resource.data.maddeler.size() <= 60
+        && request.resource.data.guncellemeZamani == request.time
+        && request.resource.data.guncelleyen == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // ---------- Mevcut mobil davranışı korunan koleksiyonlar ----------
+    // Geçerli hesap (oturum + users belgesi) okuyup yazabilir. Alan doğrulaması ve MP bazlı
+    // kısıtlar 2. aşamaya bırakıldı (dosya sonu).
+    match /mesailer/{id}        { allow read, write: if hesapVar(); }
+    match /son_tarihler/{id}    { allow read, write: if hesapVar(); }
+    match /gunluk_planlar/{id}  { allow read, write: if hesapVar(); }
+    match /direkler/{id}        { allow read, write: if hesapVar(); }
+
+    // araclar: mobil yalnızca OKUR; istemci yazımı kapalı (Firebase konsolundan yönetilir).
+    match /araclar/{id}         { allow read: if hesapVar(); allow write: if false; }
+
+    // Diğer her şey kapalı (config altındaki diğer belgeler dahil).
+    match /{diger=**} { allow read, write: if false; }
   }
 }
+
+// =====================================================================================
+// 2. AŞAMA — YALNIZCA TAVSİYE (yazılmadı; önce mobil sorgular değiştirilmeli)
+// -------------------------------------------------------------------------------------
+// a) users OKUMA'yı MP'ye bağlamak (yönetici yalnız kapsamındaki kişileri okur):
+//    - raporlar_page.dart tüm users ve tüm mesailer koleksiyonunu filtresiz okuyor → kısıt konursa rapor ekranı çöker.
+//    - mesai ekranı users'ı where('yaka','==','MAVİ') (+mp) ile sorguyor; Firestore kuralları sorgu filtreleriyle
+//      kuralın uyumunu ister: kural "resource.data.mp kapsamda" derse sorgu mp'ye göre sınırlanmış olmalı. OFİS sorgusu
+//      filtresiz olduğundan yalnız OFİS için ayrıca izin gerekir; MERKEZ→[MERKEZ, OVACIK] 'in' sorgusu ise kuralda
+//      listelenen değerlerle birebir uyumlu yazılmalı. Biri uyuşmazsa TÜM sorgu reddedilir.
+//    - where(documentId, whereIn) ile gelen sorgular mp kısıtı taşımıyor (kimliğe göre) → reddedilir.
+//    - gunluk_plan_page.dart users'ı mp+unvan ile sorguyor: yalnız kendi MP'si olduğu için uyumlu, ama "OVACIK MP"/"OVACIK"
+//      yazım farkları kural ile sorgu arasında sessiz uyuşmazlık yaratır.
+//    → Önce mobil sorgular tek bir MP yazımına ve kapsam filtresine getirilmeli, sonra kural eklenmeli.
+// b) mesailer: kişi yalnız kendi kayıtlarını yazabilir (userId == auth.uid), onayDurumu alanını yalnız yönetici değiştirir.
+//    Mobil Excel içe aktarma yöneticinin başkası adına kayıt (.add, userId=hedef) yazmasına dayanıyor; users belge
+//    kimliği ≠ Auth UID olan 70 kayıt için userId Auth UID değil → "userId == auth.uid" kuralı bunları reddeder.
+//    Önce o kayıtlar için yazımın yönetici yetkisiyle (admin()) ayrılması gerekir.
+// c) gunluk_planlar / direkler / son_tarihler: yazma yetkisini role ve unvana bağlamak (ör. direkler için
+//    yalnız direk-dikimi unvanları); roller şu an yalnız istemcide denetleniyor → mobil rol modeli netleşmeli.
+// d) users create'te MP kapsamını zorlamak: mobil "Kullanıcı ekle" diyaloğu her yöneticiye tüm MP'leri sunuyor;
+//    kural zorlanırsa MERKEZ yöneticisi başka MP'ye kişi ekleyemez (panel zaten kısıtlıyor).
+// e) aktif==false hesapları kapatmak: hesapVar() yerine "hesapVar() && ben().get('aktif', true) != false" yazılabilir.
+//    Mobil uygulama aktif alanını hiç okumuyor; pasife alınan hesap oturum açık kalsa bile veri erişimini kaybeder.
+//    Davranış değişikliği olduğundan bilinçli karar gerektirir.
+// f) App Check: istemci kodu atlatılabilir; kuralların yanına App Check eklemek 2. aşamanın parçası olabilir.
+// =====================================================================================
