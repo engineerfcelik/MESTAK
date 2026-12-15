@@ -56,3 +56,19 @@ export function kapsamEtiketi(yoneticiMp: unknown): string {
   if (mp === OFIS) return "Kapsam: tüm MP'ler";
   return `Kapsam: ${kapsamMpler(mp).join(', ')}`;
 }
+
+/**
+ * Firestore where('mp','in',…) sorgusunda kullanılacak ham değerler. OFİS için null (filtre yok).
+ * Kayıtlarda " MP" ekli/eksiz yazımlar bulunabildiği için her MP'nin iki yazımı da eklenir
+ * ("OVACIK" ve "OVACIK MP"). Boş liste: yönetici hiçbir şey göremez, sorgu atılmamalı.
+ */
+export function mpSorguDegerleri(yoneticiMp: unknown): string[] | null {
+  const mp = mpNormalize(yoneticiMp);
+  if (mp === OFIS) return null;
+  const degerler = new Set<string>();
+  for (const m of kapsamMpler(mp)) {
+    degerler.add(m);
+    degerler.add(m.endsWith(' MP') ? m.slice(0, -3) : `${m} MP`);
+  }
+  return [...degerler];
+}

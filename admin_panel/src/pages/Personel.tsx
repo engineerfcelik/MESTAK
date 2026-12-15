@@ -1,17 +1,44 @@
+import { useMemo, useState } from 'react';
 import { useYetkiliKullanici } from '../auth';
 import { BaslikBandi, Icerik } from '../layout';
 import { kapsamEtiketi } from '../lib/mpKapsami';
-import { Bildirim, Dugme, Kart } from '../ui';
+import { kapsamdakiler, listeyiHazirla, VARSAYILAN_FILTRELER, type Filtreler } from '../lib/personel';
+import { OFIS } from '../lib/sabitler';
+import { FiltreKarti } from '../personel/FiltreKarti';
+import { PersonelOzeti } from '../personel/PersonelOzeti';
+import { PersonelTablosu } from '../personel/PersonelTablosu';
+import { usePersonelListesi } from '../personel/usePersonelListesi';
+import { Dugme, Kart, ListeHatasi } from '../ui';
 
-// 1. adım: yalnızca sayfa iskeleti. Veri bağlantısı 4. ve 5. adımda eklenecek.
 export function Personel() {
   const kullanici = useYetkiliKullanici();
+  const { sonuc, yenidenDene } = usePersonelListesi(kullanici.mp);
+  const [sorgu, setSorgu] = useState('');
+  const [filtreler, setFiltreler] = useState<Filtreler>(VARSAYILAN_FILTRELER);
+  const [seciliId, setSeciliId] = useState<string | null>(null);
+
+  const kapsamKayitlari = useMemo(
+    () => (sonuc.durum === 'hazir' ? kapsamdakiler(sonuc.kayitlar, kullanici.mp) : []),
+    [sonuc, kullanici.mp],
+  );
+  const gorunen = useMemo(
+    () => listeyiHazirla(kapsamKayitlari, kullanici.mp, sorgu, filtreler),
+    [kapsamKayitlari, kullanici.mp, sorgu, filtreler],
+  );
+  // Seçili kişi kapsamdan çıkarsa veya silinirse özet kapanır.
+  const secili = kapsamKayitlari.find((k) => k.id === seciliId) ?? null;
+
+  const temizle = () => {
+    setSorgu('');
+    setFiltreler(VARSAYILAN_FILTRELER);
+  };
+
   return (
     <>
       <BaslikBandi
         yol={['Yönetim paneli', 'Personel']}
         baslik="Personel"
-        aciklama="Kapsamındaki kişileri ara, bilgilerini düzenle ve yeni kişi ekle."
+        aciklama="Kapsamındaki kişileri ara ve bilgilerine bak. Düzenleme ve yeni kişi ekleme sonraki adımlarda açılacak."
         etiket={kapsamEtiketi(kullanici.mp)}
         aksiyon={
           <Dugme disabled title="Kişi ekleme 8. adımda açılacak">
@@ -20,17 +47,56 @@ export function Personel() {
         }
       />
       <Icerik className="space-y-6">
-        <Bildirim tur="bilgi" baslik="Sayfa iskeleti">
-          Bu sayfa henüz veri okumuyor. Liste ve düzenleme kartı sonraki adımlarda bağlanacak.
-        </Bildirim>
-        <Kart baslik="Filtreler" aciklama="Ad, soyad, sicil; MP, rol ve durum." />
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <Kart baslik="Personel listesi">
-            <p className="text-sm text-metin-2">Kayıtlar listelendiğinde burada görünecek.</p>
+        <FiltreKarti
+          yoneticiMp={kullanici.mp}
+          tumKapsam={kullanici.mp === OFIS}
+          sorgu={sorgu}
+          filtreler={filtreler}
+          onSorgu={setSorgu}
+          onFiltreler={setFiltreler}
+        />
+
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <Kart
+            baslik="Personel listesi"
+            dolgu={false}
+            sag={
+              sonuc.durum === 'hazir' && (
+                <p aria-live="polite" className="text-sm font-semibold text-metin-2">
+                  {gorunen.length === kapsamKayitlari.length
+                    ? `${gorunen.length} kişi`
+                    : `${gorunen.length} / ${kapsamKayitlari.length} kişi`}
+                </p>
+              )
+            }
+          >
+            {sonuc.durum === 'yukleniyor' && (
+              <p role="status" className="p-6 text-sm text-metin-2">
+                Liste yükleniyor…
+              </p>
+            )}
+            {sonuc.durum === 'hata' && (
+              <div className="p-6">
+                <ListeHatasi onYenidenDene={yenidenDene} />
+              </div>
+            )}
+            {sonuc.durum === 'hazir' && kapsamKayitlari.length === 0 && (
+              <p className="p-6 text-sm text-metin-2">Kapsamınızda kayıtlı kişi yok.</p>
+            )}
+            {sonuc.durum === 'hazir' && kapsamKayitlari.length > 0 && gorunen.length === 0 && (
+              <div className="space-y-4 p-6">
+                <p className="text-sm text-metin-2">Aramanıza ve filtrelerinize uyan kişi bulunamadı.</p>
+                <Dugme tur="ikincil" onClick={temizle}>
+                  Filtreleri temizle
+                </Dugme>
+              </div>
+            )}
+            {sonuc.durum === 'hazir' && gorunen.length > 0 && (
+              <PersonelTablosu kayitlar={gorunen} seciliId={secili?.id ?? null} onSec={setSeciliId} />
+            )}
           </Kart>
-          <Kart baslik="Kişiyi düzenle">
-            <p className="text-sm text-metin-2">Düzenlemek için listeden bir kişi seçin.</p>
-          </Kart>
+
+          <PersonelOzeti kayit={secili} />
         </div>
       </Icerik>
     </>

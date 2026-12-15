@@ -11,9 +11,13 @@ export type KullaniciAdiSonucu =
   | { tamam: true; kullaniciAdi: string; eposta: string }
   | { tamam: false; hata: 'bos_ad' | 'eposta_girilmis' | 'gecersiz_ad' };
 
-/** Kullanıcı adını trim + küçük harf yapıp uygulamadaki gibi kullanici@mesaitakip.com e-postasına çevirir. */
+/**
+ * Kullanıcı adını trim edip kullanici@mesaitakip.com e-postasına çevirir (mobil uygulamayla aynı).
+ * Küçük harfe yalnızca ASCII A–Z çevrilir; Türkçe karakterler (İ, Ş, Ğ…) mobildeki gibi olduğu
+ * gibi gönderilir. Aksi halde 'İ' → 'i̇' (iki karakter) olur ve mobilden farklı bir e-posta üretilir.
+ */
 export function kullaniciAdiniEpostayaCevir(girdi: string): KullaniciAdiSonucu {
-  const ad = temizle(girdi).toLowerCase();
+  const ad = temizle(girdi).replace(/[A-Z]/g, (h) => h.toLowerCase());
   if (ad === '') return { tamam: false, hata: 'bos_ad' };
   if (ad.includes('@')) return { tamam: false, hata: 'eposta_girilmis' };
   if (/\s/.test(ad)) return { tamam: false, hata: 'gecersiz_ad' };

@@ -1,0 +1,158 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const m = vi.hoisted(() => ({
+  collection: vi.fn((_db: unknown, ad: string) => ({ tur: 'koleksiyon', ad })),
+  where: vi.fn((alan: string, op: string, deger: unknown) => ({ alan, op, deger })),
+  query: vi.fn((kaynak: unknown, ...kosullar: unknown[]) => ({ tur: 'sorgu', kaynak, kosullar })),
+  onSnapshot: vi.fn(),
+}));
+
+vi.mock('firebase/firestore', () => ({
+  collection: m.collection,
+  where: m.where,
+  query: m.query,
+  onSnapshot: m.onSnapshot,
+}));
+vi.mock('./app', () => ({ db: { ad: 'db' } }));
+
+import { personelDinle, SUNUCU_BEKLEME_MS } from './personel';
+
+const HAM_METIN = 'HAM-HATA-METNI-GORUNMEMELI';
+
+/** onSnapshot(sorgu, secenekler, onNext, onError) çağrısından parçaları verir. */
+const abonelik = () => {
+  const [sorgu, secenekler, onNext, onError] = m.onSnapshot.mock.calls[0];
+  return { sorgu, secenekler, onNext, onError };
+};
+const anlik = (docs: { id: string; veri: Record<string, unknown> }[], fromCache = false) => ({
+  metadata: { fromCache },
+  docs: docs.map((d) => ({ id: d.id, data: () => d.veri })),
+});
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  m.onSnapshot.mockReturnValue(() => undefined);
+});
+afterEach(() => vi.useRealTimers());
+
+describe('personelDinle: sorgu', () => {
+  it('OFİS (null) için filtresiz, tüm users koleksiyonunu dinler', () => {
+    personelDinle(null, vi.fn(), vi.fn());
+    expect(m.collection).toHaveBeenCalledWith({ ad: 'db' }, 'users');
+    expect(m.where).not.toHaveBeenCalled();
+    expect(m.query).not.toHaveBeenCalled();
+    expect(abonelik().sorgu).toEqual({ tur: 'koleksiyon', ad: 'users' });
+  });
+
+  it('diğer yöneticiler için where("mp","in",…) ile dinler', () => {
+    personelDinle(['MERKEZ', 'OVACIK'], vi.fn(), vi.fn());
+    expect(m.where).toHaveBeenCalledWith('mp', 'in', ['MERKEZ', 'OVACIK']);
+    expect(abonelik().sorgu).toMatchObject({ tur: 'sorgu' });
+  });
+
+  it('boş değer listesinde sorgu atılmaz, boş liste döner (Firestore boş "in" kabul etmez)', () => {
+    const onData = vi.fn();
+    const bitir = personelDinle([], onData, vi.fn());
+    expect(onData).toHaveBeenCalledWith([]);
+    expect(m.onSnapshot).not.toHaveBeenCalled();
+    expect(() => bitir()).not.toThrow();
+  });
+
+  it('abonelik iptal fonksiyonunu verir ve iptalde bekleme sayacını durdurur', () => {
+    const iptal = vi.fn();
+    m.onSnapshot.mockReturnValue(iptal);
+    const onHata = vi.fn();
+    personelDinle(null, vi.fn(), onHata)();
+    expect(iptal).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(SUNUCU_BEKLEME_MS * 2);
+    expect(onHata).not.toHaveBeenCalled();
+  });
+});
+
+describe('personelDinle: sonuçlar', () => {
+  it('belgeleri temizlenmiş kayıtlara çevirir; belge kimliğini korur', () => {
+    const onData = vi.fn();
+    personelDinle(null, onData, vi.fn());
+    abonelik().onNext(
+      anlik([
+        { id: 'k1', veri: { adi: ' Demo ', soyadi: 'Kişi', mp: 'OVACIK MP', om: 'KARABÜK OM\n', role: 'ADMİN' } },
+        { id: 'k2', veri: {} },
+      ]),
+    );
+    const kayitlar = onData.mock.calls[0][0];
+    expect(kayitlar).toHaveLength(2);
+    expect(kayitlar[0]).toMatchObject({ id: 'k1', adSoyad: 'Demo Kişi', mp: 'OVACIK', om: 'KARABÜK OM', rol: 'admin' });
+    expect(kayitlar[1]).toMatchObject({ id: 'k2', adSoyad: '', mp: null, durum: 'aktif' });
+  });
+
+  it('anlık güncellemede onData yeniden çağrılır', () => {
+    const onData = vi.fn();
+    personelDinle(null, onData, vi.fn());
+    const { onNext } = abonelik();
+    onNext(anlik([{ id: 'k1', veri: { adi: 'A', aktif: true } }]));
+    onNext(anlik([{ id: 'k1', veri: { adi: 'A', aktif: false } }]));
+    expect(onData).toHaveBeenCalledTimes(2);
+    expect(onData.mock.calls[1][0][0].durum).toBe('pasif');
+  });
+
+  it('meta veri değişikliklerini de dinler (önbellek → sunucu geçişini görebilmek için)', () => {
+    personelDinle(null, vi.fn(), vi.fn());
+    expect(abonelik().secenekler).toEqual({ includeMetadataChanges: true });
+  });
+});
+
+describe('personelDinle: önbellekten gelen ilk görüntü', () => {
+  it('önbellekten gelen (tek belgeli) görüntü iletilmez; sunucu verisi gelince iletilir', () => {
+    const onData = vi.fn();
+    personelDinle(null, onData, vi.fn());
+    const { onNext } = abonelik();
+    onNext(anlik([{ id: 'yonetici', veri: { adi: 'Yönetici' } }], true));
+    expect(onData).not.toHaveBeenCalled();
+    onNext(anlik([{ id: 'yonetici', veri: {} }, { id: 'k2', veri: {} }, { id: 'k3', veri: {} }], false));
+    expect(onData).toHaveBeenCalledTimes(1);
+    expect(onData.mock.calls[0][0]).toHaveLength(3);
+  });
+
+  it('sunucu yanıtı gelmezse süre dolunca onHata çağrılır; sonradan veri gelirse liste yine gösterilir', () => {
+    const onData = vi.fn();
+    const onHata = vi.fn();
+    personelDinle(null, onData, onHata);
+    const { onNext } = abonelik();
+    onNext(anlik([], true));
+    vi.advanceTimersByTime(SUNUCU_BEKLEME_MS - 1);
+    expect(onHata).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onHata).toHaveBeenCalledTimes(1);
+    onNext(anlik([{ id: 'k1', veri: { adi: 'A' } }], false));
+    expect(onData).toHaveBeenCalledTimes(1);
+  });
+
+  it('sunucu verisi zamanında gelirse onHata hiç çağrılmaz', () => {
+    const onHata = vi.fn();
+    personelDinle(null, vi.fn(), onHata);
+    abonelik().onNext(anlik([], false));
+    vi.advanceTimersByTime(SUNUCU_BEKLEME_MS * 3);
+    expect(onHata).not.toHaveBeenCalled();
+  });
+});
+
+describe('personelDinle: hata', () => {
+  it('hata olursa yalnızca onHata çağrılır ve ham hata iletilmez', () => {
+    const onData = vi.fn();
+    const onHata = vi.fn();
+    personelDinle(null, onData, onHata);
+    abonelik().onError(Object.assign(new Error(HAM_METIN), { code: 'permission-denied' }));
+    expect(onHata).toHaveBeenCalledTimes(1);
+    expect(onHata).toHaveBeenCalledWith();
+    expect(onData).not.toHaveBeenCalled();
+  });
+
+  it('hata sonrası bekleme sayacı ikinci kez onHata çağırmaz', () => {
+    const onHata = vi.fn();
+    personelDinle(null, vi.fn(), onHata);
+    abonelik().onError(new Error(HAM_METIN));
+    vi.advanceTimersByTime(SUNUCU_BEKLEME_MS * 2);
+    expect(onHata).toHaveBeenCalledTimes(1);
+  });
+});

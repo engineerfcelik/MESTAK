@@ -22,6 +22,15 @@ describe('kullaniciAdiniEpostayaCevir', () => {
     });
   });
 
+  it('Türkçe karakterler mobil uygulamadaki gibi olduğu gibi kalır (yalnızca A–Z küçülür)', () => {
+    const sonuc = (g: string) => (kullaniciAdiniEpostayaCevir(g) as { kullaniciAdi: string }).kullaniciAdi;
+    expect(sonuc('ALİ')).toBe('alİ');
+    expect(sonuc('ÇAĞLA.Demo')).toBe('ÇaĞla.demo');
+    expect(sonuc('Işıl')).toBe('işıl');
+    // 'İ' iki karaktere ayrışmaz: mobilin gönderdiği tek karakterlik değerle aynı kalır
+    expect([...sonuc('İ')]).toHaveLength(1);
+  });
+
   it.each(['', '   ', '\n\t'])('%j → bos_ad', (girdi) =>
     expect(kullaniciAdiniEpostayaCevir(girdi)).toEqual({ tamam: false, hata: 'bos_ad' }),
   );

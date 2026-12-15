@@ -3,6 +3,7 @@ import {
   kapsamEtiketi,
   kapsamMpler,
   mpGorulebilir,
+  mpSorguDegerleri,
   mpNormalize,
   omNormalize,
 } from './mpKapsami';
@@ -128,4 +129,31 @@ describe('kapsamEtiketi', () => {
     expect(kapsamEtiketi('BAKIM')).toBe('Kapsam: BAKIM');
     expect(kapsamEtiketi(undefined)).toBe('Kapsam: yok');
   });
+});
+
+describe('mpSorguDegerleri', () => {
+  it('OFİS için filtre yok (null)', () => {
+    expect(mpSorguDegerleri('OFİS')).toBeNull();
+    expect(mpSorguDegerleri('ofis\n')).toBeNull();
+  });
+
+  it('MERKEZ için MERKEZ ve OVACIK, ikisinin de " MP" ekli yazımıyla', () => {
+    expect(mpSorguDegerleri('MERKEZ')?.sort()).toEqual(
+      ['MERKEZ', 'MERKEZ MP', 'OVACIK', 'OVACIK MP'].sort(),
+    );
+  });
+
+  it('" MP" ekli MP’lerde ekin olmadığı yazım da eklenir', () => {
+    expect(mpSorguDegerleri('YENİCE MP')?.sort()).toEqual(['YENİCE', 'YENİCE MP'].sort());
+  });
+
+  it('Firestore in sınırını (30) aşmaz', () => {
+    for (const mp of ['MERKEZ', 'BAKIM', 'YENİCE MP', 'OVACIK']) {
+      expect(mpSorguDegerleri(mp)!.length).toBeLessThanOrEqual(30);
+    }
+  });
+
+  it.each([undefined, '', 'BİLİNMEYEN'])('tanınmayan yönetici MP %j → boş liste (sorgu atılmaz)', (mp) =>
+    expect(mpSorguDegerleri(mp)).toEqual([]),
+  );
 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BaslikBandi, Icerik } from '../layout';
-import { Bildirim, Dugme, Kart, OnayPenceresi, Rozet } from '../ui';
+import { Bildirim, Dugme, Kart, ListeHatasi, OnayPenceresi, Rozet } from '../ui';
 
 // Ortak bileşenleri yan yana görmek için geliştirme sayfası. Menüde yer almaz.
 export function Onizleme() {
@@ -45,6 +45,10 @@ export function Onizleme() {
               Gizlenen madde yeni kayıtlarda görünmez.
             </Bildirim>
           </div>
+        </Kart>
+
+        <Kart baslik="Liste hatası">
+          <ListeHatasi onYenidenDene={() => undefined} />
         </Kart>
 
         <Kart baslik="Onay penceresi">
