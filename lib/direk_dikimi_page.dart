@@ -32,6 +32,11 @@ String _formatTarih(Timestamp? ts) {
   return '$gun.$ay.${d.year} $saat:$dakika';
 }
 
+/// Direk Dikimi bölümü kullanıcılara gösterilsin mi? false iken ana menüdeki kart gizlenir ve
+/// KEPÇECİ / İNŞAAT METAL EKİBİ unvanlı kullanıcılar doğrudan bu sayfaya yönlendirilmez.
+/// Sayfa kodu ve `direkler` koleksiyonu olduğu gibi durur; true yapınca eski davranış döner.
+const bool direkDikimiGorunur = false;
+
 class DirekDikimiPage extends StatefulWidget {
   final String userName;
   final String unvan;

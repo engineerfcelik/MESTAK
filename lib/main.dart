@@ -35,7 +35,7 @@ class MyApp extends StatelessWidget {
         String role = userDoc['role'] ?? 'user';
         String mp = userDoc['mp'] ?? '';
         String unvan = userDoc['unvan'] ?? '';
-        if (_direkDikimiUnvanlari.contains(unvan)) {
+        if (direkDikimiGorunur && _direkDikimiUnvanlari.contains(unvan)) {
           return DirekDikimiPage(userName: adi, unvan: unvan);
         }
         return HomePage(
@@ -226,7 +226,7 @@ class _LoginPageState extends State<LoginPage>
         context,
         PageRouteBuilder(
           pageBuilder: (context, animation, secondaryAnimation) =>
-              _direkDikimiUnvanlari.contains(unvan)
+              (direkDikimiGorunur && _direkDikimiUnvanlari.contains(unvan))
               ? DirekDikimiPage(userName: adi, unvan: unvan)
               : HomePage(
                   userName: adi,

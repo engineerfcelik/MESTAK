@@ -518,6 +518,7 @@ class _HomePageState extends State<HomePage>
         'color': AppColors.siparisDetayIcon,
         'gradient': AppColors.greyGradient,
       },
+      if (direkDikimiGorunur)
       {
         'icon': Icons.add_location_alt,
         'title': 'Direk\nDikimi',
@@ -558,6 +559,7 @@ class _HomePageState extends State<HomePage>
         'color': AppColors.siparisDetayIcon,
         'gradient': AppColors.greyGradient,
       },
+      if (direkDikimiGorunur)
       {
         'icon': Icons.add_location_alt,
         'title': 'Direk\nDikimi',
@@ -875,7 +877,7 @@ class _HomePageState extends State<HomePage>
                     ),
                   ),
                 );
-              } else if (title == "Direk\nDikimi") {
+              } else if (direkDikimiGorunur && title == "Direk\nDikimi") {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
